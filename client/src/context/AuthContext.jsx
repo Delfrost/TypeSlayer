@@ -1,132 +1,77 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
-export const useAuth = () => {
+axios.defaults.baseURL = import.meta.env.VITE_API_URL || '/api';
+axios.defaults.timeout = 10000;
+axios.defaults.withCredentials = true;
+
+export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
-};
+}
 
-const API_BASE_URL = 'http://localhost:5000/api';
-
-export const AuthProvider = ({ children }) => {
+export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token'));
   const [loading, setLoading] = useState(true);
-
-  axios.defaults.baseURL = API_BASE_URL;
+  const revision = useRef(0);
 
   useEffect(() => {
-    const initializeAuth = async () => {
-      console.log('Initializing auth, token:', !!token);
-      if (token) {
-        axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-        await fetchUserProfile();
-      } else {
-        setLoading(false);
-      }
-    };
-    
-    // Set a timeout in case network request hangs
-    const timeout = setTimeout(() => {
-      console.log('Auth initialization timeout, setting loading to false');
-      setLoading(false);
-    }, 3000); // Reduced timeout to 3 seconds
-    
-    initializeAuth().finally(() => {
-      clearTimeout(timeout);
-    });
-  }, [token]);
+    try { localStorage.removeItem('token'); } catch { /* Some browsers restrict access to browser storage. */ }
+    const controller = new AbortController();
+    const initialRevision = revision.current;
+    axios.get('/auth/profile', { signal: controller.signal })
+      .then(({ data }) => { if (initialRevision === revision.current) setUser(data.user); })
+      .catch(() => { /* Guests have no session cookie. */ })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, []);
 
-  const fetchUserProfile = async () => {
+  async function authenticate(endpoint, form) {
     try {
-      const response = await axios.get('/auth/profile');
-      setUser(response.data.user);
-      console.log('User profile loaded:', response.data.user?.username);
-    } catch (error) {
-      console.error('Failed to fetch user profile:', error);
-      // Clear token on any auth error to prevent getting stuck
-      if (error.response?.status === 401 || error.code === 'NETWORK_ERROR') {
-        logout();
-      } else {
-        // On network errors, clear token but don't redirect
-        localStorage.removeItem('token');
-        setToken(null);
-        setUser(null);
-      }
-    } finally {
-      console.log('Setting loading to false after profile fetch');
-      setLoading(false);
-    }
-  };
-
-  const login = async (email, password) => {
-    try {
-      const response = await axios.post('/auth/login', { email, password });
-      const { token: newToken, user: userData } = response.data;
-      
-      localStorage.setItem('token', newToken);
-      setToken(newToken);
-      setUser(userData);
-      axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
-      
+      const { data } = await axios.post('/auth/' + endpoint, form);
+      revision.current++;
+      setUser(data.user);
       return { success: true };
     } catch (error) {
-      return { 
-        success: false, 
-        error: error.response?.data?.error || 'Login failed' 
-      };
+      return { success: false, error: error.response?.data?.error || 'Could not sign in. Try again.' };
     }
-  };
+  }
 
-  const register = async (username, email, password) => {
-    try {
-      const response = await axios.post('/auth/register', { username, email, password });
-      const { token: newToken, user: userData } = response.data;
-      
-      localStorage.setItem('token', newToken);
-      setToken(newToken);
-      setUser(userData);
-      axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
-      
-      return { success: true };
-    } catch (error) {
-      return { 
-        success: false, 
-        error: error.response?.data?.error || 'Registration failed' 
-      };
-    }
-  };
-
-  const logout = () => {
-    localStorage.removeItem('token');
-    setToken(null);
+  function invalidate() {
+    revision.current++;
     setUser(null);
-    delete axios.defaults.headers.common['Authorization'];
-  };
+  }
 
-  const updateUserStats = (newStats) => {
-    setUser(prev => prev ? { ...prev, stats: newStats } : null);
-  };
+  async function refreshProfile() {
+    const currentRevision = revision.current;
+    try {
+      const { data } = await axios.get('/auth/profile');
+      if (currentRevision === revision.current) setUser(data.user);
+    } catch { /* The verification link can be opened while signed out. */ }
+  }
 
-  const value = {
+  async function logout() {
+    try {
+      await axios.post('/auth/logout');
+      invalidate();
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Could not sign out. Check your connection and try again.' };
+    }
+  }
+
+  return <AuthContext.Provider value={{
     user,
-    token,
     loading,
-    login,
-    register,
+    isAuthenticated: !!user,
+    login: (email, password) => authenticate('login', { email, password }),
+    register: (username, email, password) => authenticate('register', { username, email, password }),
     logout,
-    updateUserStats,
-    isAuthenticated: !!token
-  };
-
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
-};
+    invalidate,
+    refreshProfile,
+    updateUserStats: stats => setUser(current => current ? { ...current, stats } : null)
+  }}>{children}</AuthContext.Provider>;
+}

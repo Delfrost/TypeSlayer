@@ -1,153 +1,42 @@
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 const axios = require('axios');
 
-const BASE_URL = process.env.API_URL || 'http://localhost:5000/api';
-let authToken = '';
-let userId = '';
+const api = axios.create({ baseURL: process.env.API_URL || 'http://localhost:5000/api', timeout: 10000 });
 
-async function testAPI() {
-  console.log('🧪 Testing TypeSlayer API endpoints...\n');
+async function smoke() {
+  const { data: health } = await api.get('/health');
+  assert.equal(health.status, 'OK');
 
-  try {
-    // Test 1: Health Check
-    console.log('1️⃣ Testing Health Check...');
-    const health = await axios.get(`${BASE_URL}/health`);
-    console.log('✅ Health:', health.data);
-    console.log();
+  const suffix = Date.now();
+  const credentials = { email: `smoke-${suffix}@example.com`, password: 'isolated-test-password' };
+  const registration = await api.post('/auth/register', { ...credentials, username: `Smoke${suffix}` });
+  const sessionCookie = registration.headers['set-cookie'][0].split(';')[0];
+  api.defaults.headers.common.Cookie = sessionCookie;
 
-    // Test 2: User Registration
-    console.log('2️⃣ Testing User Registration...');
-    const registerData = {
-      username: 'testplayer',
-      email: 'test@example.com',
-      password: 'password123'
-    };
-    const register = await axios.post(`${BASE_URL}/auth/register`, registerData);
-    console.log('✅ Registration successful');
-    authToken = register.data.token;
-    userId = register.data.user.id;
-    console.log(`📝 User ID: ${userId}`);
-    console.log();
+  const result = {
+    submissionId: randomUUID(), score: 1500, levelReached: 3, wpm: 65, wpmVersion: 2,
+    accuracy: 93, wordsTyped: 120, durationSeconds: 180
+  };
+  const save = await api.post('/games/session', result);
+  assert.equal(save.status, 201);
+  assert.equal((await api.post('/games/session', result)).status, 200);
 
-    // Test 3: User Profile
-    console.log('3️⃣ Testing User Profile...');
-    const profile = await axios.get(`${BASE_URL}/auth/profile`, {
-      headers: { Authorization: `Bearer ${authToken}` }
-    });
-    console.log('✅ Profile:', profile.data.user.username);
-    console.log();
+  const { data: history } = await api.get('/games/history');
+  assert.equal(history.games.length, 1);
+  assert.equal(history.games[0].wpmVersion, 2);
+  const { data: stats } = await api.get('/games/stats');
+  assert.equal(stats.overallStats.bestWPM, 65);
 
-    // Test 4: Save Game Session
-    console.log('4️⃣ Testing Game Session Save...');
-    const gameSessionData = {
-      score: 1500,
-      levelReached: 3,
-      wpm: 65,
-      accuracy: 92.5,
-      wordsTyped: 120,
-      durationSeconds: 180,
-      gameMode: 'normal',
-      gameStats: {
-        enemiesDefeated: 15,
-        bossesDefeated: 2,
-        alliesHelped: 3,
-        livesLost: 1
-      }
-    };
-    const gameSession = await axios.post(`${BASE_URL}/games/session`, gameSessionData, {
-      headers: { Authorization: `Bearer ${authToken}` }
-    });
-    console.log('✅ Game session saved');
-    console.log(`📊 Updated stats:`, gameSession.data.updatedStats);
-    console.log();
-
-    // Test 5: Another Game Session for better leaderboard data
-    console.log('5️⃣ Adding another game session...');
-    const gameSession2Data = {
-      score: 2200,
-      levelReached: 4,
-      wpm: 78,
-      accuracy: 94.2,
-      wordsTyped: 180,
-      durationSeconds: 240,
-      gameMode: 'boss_battle',
-      gameStats: {
-        enemiesDefeated: 22,
-        bossesDefeated: 4,
-        alliesHelped: 5,
-        livesLost: 2
-      }
-    };
-    await axios.post(`${BASE_URL}/games/session`, gameSession2Data, {
-      headers: { Authorization: `Bearer ${authToken}` }
-    });
-    console.log('✅ Second game session saved');
-    console.log();
-
-    // Test 6: Get Game History
-    console.log('6️⃣ Testing Game History...');
-    const history = await axios.get(`${BASE_URL}/games/history?limit=5`, {
-      headers: { Authorization: `Bearer ${authToken}` }
-    });
-    const historyGames = history.data.games || history.data.sessions || [];
-    console.log('✅ Game History:', `${historyGames.length} sessions found`);
-    console.log(`📈 Best session: ${historyGames.length ? Math.max(...historyGames.map(s => s.score)) : 0} points`);
-    console.log();
-
-    // Test 7: Get User Stats
-    console.log('7️⃣ Testing User Stats...');
-    const stats = await axios.get(`${BASE_URL}/games/stats`, {
-      headers: { Authorization: `Bearer ${authToken}` }
-    });
-    console.log('✅ User Stats:');
-    console.log(`   Games Played: ${stats.data.overallStats.gamesPlayed}`);
-    console.log(`   Best Score: ${stats.data.overallStats.bestScore}`);
-    console.log(`   Best WPM: ${stats.data.overallStats.bestWPM}`);
-    console.log(`   Best Level: ${stats.data.overallStats.bestLevel}`);
-    console.log();
-
-    // Test 8: Top Scores Leaderboard
-    console.log('8️⃣ Testing Top Scores Leaderboard...');
-    const topScores = await axios.get(`${BASE_URL}/leaderboard/top-scores?limit=5`);
-    console.log('✅ Top Scores:', `${topScores.data.leaderboard.length} entries`);
-    topScores.data.leaderboard.forEach(entry => {
-      console.log(`   ${entry.rank}. ${entry.username}: ${entry.score} points (Level ${entry.level})`);
-    });
-    console.log();
-
-    // Test 9: Top WPM Leaderboard
-    console.log('9️⃣ Testing Top WPM Leaderboard...');
-    const topWPM = await axios.get(`${BASE_URL}/leaderboard/top-wpm?limit=5`);
-    console.log('✅ Top WPM:', `${topWPM.data.leaderboard.length} entries`);
-    topWPM.data.leaderboard.forEach(entry => {
-      console.log(`   ${entry.rank}. ${entry.username}: ${entry.wpm} WPM (${entry.accuracy}% accuracy)`);
-    });
-    console.log();
-
-    // Test 10: User Rank
-    console.log('🔟 Testing User Rank...');
-    const userRank = await axios.get(`${BASE_URL}/leaderboard/user-rank/${userId}?category=score`);
-    console.log('✅ User Rank:', `#${userRank.data.rank} out of ${userRank.data.totalUsers} players`);
-    console.log();
-
-    // Test 11: Login (existing user)
-    console.log('1️⃣1️⃣ Testing User Login...');
-    const loginData = {
-      email: 'test@example.com',
-      password: 'password123'
-    };
-    const login = await axios.post(`${BASE_URL}/auth/login`, loginData);
-    console.log('✅ Login successful');
-    console.log(`🎮 Welcome back, ${login.data.user.username}!`);
-
-    console.log('\n🎉 All API tests completed successfully!');
-    console.log('\n📋 API Endpoint Summary:');
-    console.log('Auth: /api/auth/register, /api/auth/login, /api/auth/profile');
-    console.log('Games: /api/games/session, /api/games/history, /api/games/stats');
-    console.log('Leaderboards: /api/leaderboard/top-scores, /api/leaderboard/top-wpm, /api/leaderboard/user-rank');
-
-  } catch (error) {
-    console.error('❌ Test failed:', error.response?.data || error.message);
-  }
+  const loggedIn = await api.post('/auth/login', credentials);
+  assert.equal(loggedIn.status, 200);
+  api.defaults.headers.common.Cookie = loggedIn.headers['set-cookie'][0].split(';')[0];
+  await api.delete('/auth/account', { data: { password: credentials.password } });
+  await assert.rejects(api.get('/auth/profile'), error => error.response?.status === 401);
+  console.log('Health, account, save idempotency, history, stats, and deletion checks passed.');
 }
 
-testAPI();
+smoke().catch(error => {
+  console.error('API smoke failed', error.response?.status || error.message);
+  process.exitCode = 1;
+});

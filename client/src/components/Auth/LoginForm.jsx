@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import './Auth.css';
 
-const LoginForm = ({ onSwitchToRegister, onClose }) => {
+const LoginForm = ({ onSwitchToRegister, onClose, onForgotPassword }) => {
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -85,8 +85,9 @@ const LoginForm = ({ onSwitchToRegister, onClose }) => {
         </form>
 
         <div className="auth-switch">
+          <button type="button" className="switch-btn" onClick={onForgotPassword}>Forgot password?</button>
           <p>
-            Don't have an account?{' '}
+            Don&apos;t have an account?{' '}
             <button
               className="switch-btn"
               onClick={onSwitchToRegister}

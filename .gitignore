@@ -41,6 +41,8 @@ build/
 dist/
 client/dist/
 coverage/
+client/test-results/
+client/playwright-report/
 *.tgz
 
 # Environment Variables

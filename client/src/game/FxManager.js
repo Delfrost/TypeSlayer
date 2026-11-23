@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { combatAudio } from './CombatAudio.js';
 
 /**
  * Manages PixelFX animations and visual effects in TypeSlayer.
@@ -64,14 +65,16 @@ export class FxManager {
    * Ensures automatic destruction on animation complete to prevent memory leaks.
    */
   _spawnFx(key, x, y, originX, originY, scale = 1.0, depth = 15, rotation = 0) {
-    if (!this.scene.anims.exists(key)) {
+    const reduced = combatAudio.preferences.reducedEffects;
+    if (!this.scene.anims.exists(key) || (reduced && key === 'combo-counter')) {
       return null;
     }
 
     const fx = this.scene.add.sprite(x, y, key);
     fx.setOrigin(originX, originY);
     fx.setRotation(rotation);
-    fx.setScale(scale);
+    fx.setScale(reduced ? scale * 0.62 : scale);
+    if (reduced) fx.setAlpha(0.62);
     fx.setDepth(depth);
 
     this.activeFx.add(fx);
@@ -101,9 +104,9 @@ export class FxManager {
   /**
    * Plays a snappy hit-spark cross flare on physical or arrow impact.
    */
-  playHitSpark(x, y) {
+  playHitSpark(x, y, angle = 0) {
     // Pivot/core diamond inside 136x80 frame is at ~(44, 44)
-    return this._spawnFx('hit-spark', x, y, 0.32, 0.55, 1.1, 16);
+    return this._spawnFx('hit-spark', x, y, 0.32, 0.55, 1.1, 16, angle);
   }
 
   /**

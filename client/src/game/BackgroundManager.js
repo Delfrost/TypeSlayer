@@ -32,7 +32,7 @@ export class BackgroundManager {
    */
   create() {
     // Get the background key for level 1 from our level data
-    const bgKey = levelData[1].background;
+    const bgKey = levelData[this.scene.gameState.level].background;
 
     this.currentBg = this.scene.add.image(400, 300, bgKey);
     this.currentBg.setDisplaySize(800, 600);

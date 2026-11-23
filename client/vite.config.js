@@ -5,11 +5,12 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 3000,
-    open: true
+    open: false,
+    proxy: { '/api': 'http://localhost:5000' }
   },
   build: {
     outDir: 'dist',
-    sourcemap: true
+    sourcemap: false
   },
   optimizeDeps: {
     include: ['phaser']

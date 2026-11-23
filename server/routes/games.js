@@ -1,30 +1,40 @@
 const express = require('express');
 const GameSession = require('../models/GameSession');
 const User = require('../models/User');
+const getStats = require('../services/stats');
 const { protect } = require('../middleware/auth');
 const { validateGameSession } = require('../middleware/validation');
 
+const { gameSessionLimiter } = require('../middleware/rateLimiter');
 const router = express.Router();
 
-router.post('/session', protect, validateGameSession, async (req, res) => {
+router.post('/session', protect, gameSessionLimiter, validateGameSession, async (req, res) => {
   try {
+    const existing = await GameSession.findOne({ submissionId: req.body.submissionId });
+    if (existing) {
+      if (String(existing.user) !== req.user.id) return res.status(409).json({ error: 'Submission conflict' });
+      return res.json({ success: true, gameSession: existing, updatedStats: await getStats(req.user._id) });
+    }
     const gameSession = new GameSession({
       user: req.user.id,
       ...req.body
     });
 
     await gameSession.save();
+    if (!await User.exists({ _id: req.user._id, deletedAt: null })) {
+      await gameSession.deleteOne();
+      return res.status(401).json({ error: 'Sign in to continue' });
+    }
 
-    const user = await User.findById(req.user.id);
-    user.updateStats(gameSession);
-    await user.save();
+    const updatedStats = await getStats(req.user._id);
 
     res.status(201).json({
       success: true,
       gameSession,
-      updatedStats: user.stats
+      updatedStats
     });
   } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ error: 'Submission already exists. Retry to retrieve the result.' });
     console.error('Game session save error:', error);
     res.status(500).json({ error: 'Server error saving game session' });
   }
@@ -40,7 +50,7 @@ router.get('/history', protect, async (req, res) => {
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
-      .select('score levelReached wpm accuracy wordsTyped createdAt gameMode gameStats');
+      .select('score levelReached wpm wpmVersion accuracy wordsTyped createdAt gameMode gameStats');
 
     const total = await GameSession.countDocuments({ user: req.user.id });
 
@@ -50,6 +60,7 @@ router.get('/history', protect, async (req, res) => {
       score: session.score,
       level: session.levelReached,
       wpm: session.wpm,
+      wpmVersion: session.wpmVersion || 1,
       accuracy: Math.round(session.accuracy),
       wordsTyped: session.wordsTyped,
       playedAt: session.createdAt,
@@ -79,7 +90,7 @@ router.get('/history', protect, async (req, res) => {
 
 router.get('/stats', protect, async (req, res) => {
   try {
-    const user = await User.findById(req.user.id);
+    const stats = await getStats(req.user._id);
     
     const recentSessions = await GameSession.find({ user: req.user.id })
       .sort({ createdAt: -1 })
@@ -89,6 +100,7 @@ router.get('/stats', protect, async (req, res) => {
       {
         $match: {
           user: req.user._id,
+          gameMode: { $ne: 'ranked_trial' },
           createdAt: {
             $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
           }
@@ -99,7 +111,7 @@ router.get('/stats', protect, async (req, res) => {
           _id: null,
           gamesPlayed: { $sum: 1 },
           averageScore: { $avg: '$score' },
-          averageWPM: { $avg: '$wpm' },
+          averageWPM: { $avg: { $cond: [{ $eq: ['$wpmVersion', 2] }, '$wpm', null] } },
           averageAccuracy: { $avg: '$accuracy' },
           totalWordsTyped: { $sum: '$wordsTyped' }
         }
@@ -108,7 +120,7 @@ router.get('/stats', protect, async (req, res) => {
 
     res.json({
       success: true,
-      overallStats: user.stats,
+      overallStats: stats,
       recentSessions,
       monthlyStats: monthlyStats[0] || {
         gamesPlayed: 0,

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import Phaser from "phaser";
 import { TestScene } from "../game/TestScene";
 
@@ -38,7 +38,7 @@ const TestAnimation = () => {
           <li><strong>Keys 1, 2, 3:</strong> Switch between Sword, Bow, and Villain.</li>
           <li><strong>Left/Right Arrows:</strong> Cycle through frames.</li>
         </ul>
-        <p>Use this to write down the <strong>Start Frame</strong> and <strong>End Frame</strong> for the animations you want (e.g., "Walking Down: 0 to 3").</p>
+        <p>Use this to write down the <strong>Start Frame</strong> and <strong>End Frame</strong> for the animations you want, such as &quot;Walking Down, 0 to 3.&quot;</p>
       </div>
     </div>
   );

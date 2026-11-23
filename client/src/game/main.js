@@ -2,8 +2,12 @@ import Phaser from "phaser";
 import { levelData } from './level-data.js';
 import { BackgroundManager } from './BackgroundManager.js';
 import { Enemy } from './Enemy.js';
-import { Player } from './Player.js'; 
+import { Player, BOW_FIRST_FRAME, BOW_LAST_FRAME, BOW_FRAME_RATE, ATTACK_CONTACT_MS } from './Player.js';
 import { FxManager } from './FxManager.js'; 
+import { ACTIVE_WPM_VERSION, TypingSpeed } from './TypingSpeed.js';
+import { bossApproachMs } from './bossPacing.js';
+import { combatAudio } from './CombatAudio.js';
+import { voiceLines } from './voiceLines.js';
 
 // Friendly ally words that give bonuses
 const allyWords = {
@@ -100,199 +104,10 @@ const allyTypes = {
   }
 };
 
-class MenuScene extends Phaser.Scene {
-  constructor() {
-    super({ key: "MenuScene" });
-  }
-
-  preload() {
-    this.load.image('menu-bg', '/start 3.jpg');
-  }
-
-  create() {
-    // --- 1. Background and Title ---
-    const bg = this.add.image(400, 300, 'menu-bg');
-    bg.setDisplaySize(this.cameras.main.width, this.cameras.main.height);
-
-    this.add.text(400, 80, "TypeSlayer", {
-      fontSize: "96px",
-      fontFamily: "'MedievalSharp', cursive",
-      color: "#ffffff",
-      stroke: "#a91101",
-      strokeThickness: 8,
-      shadow: { offsetX: 5, offsetY: 5, color: '#000', blur: 10, stroke: true, fill: true }
-    }).setOrigin(0.5);
-
-    // --- 2. Create Containers for each screen ---
-    // This makes it easy to show/hide entire screens at once.
-    this.mainMenuContainer = this.add.container(400, 320);
-    this.howToPlayContainer = this.add.container(400, 300).setVisible(false);
-    this.optionsContainer = this.add.container(400, 300).setVisible(false);
-    this.storyContainer = this.add.container(400, 300).setVisible(false);
-
-    // --- 3. Populate the Main Menu ---
-    this.createMainMenu();
-
-    // --- 4. Populate the "How to Play" Screen ---
-    this.createHowToPlayScreen();
-
-    // --- 5. Populate Options and Story Screens ---
-    this.createOptionsScreen();
-    this.createStoryScreen();
-  }
-
-  // --- Helper function to switch between screens ---
-  switchScreen(containerToShow) {
-    // Hide all containers first
-    this.mainMenuContainer.setVisible(false);
-    this.howToPlayContainer.setVisible(false);
-    this.optionsContainer.setVisible(false);
-    this.storyContainer.setVisible(false);
-
-    // Show the requested one
-    containerToShow.setVisible(true);
-  }
-
-  // --- Builds the main menu buttons ---
-  createMainMenu() {
-    const menuOptions = [
-      { text: 'Start Game', action: () => {
-          this.cameras.main.fadeOut(300, 0, 0, 0);
-          this.time.delayedCall(300, () => this.scene.start('PlayScene'));
-        }
-      },
-      { text: 'How to Play', action: () => this.switchScreen(this.howToPlayContainer) },
-      { text: 'Options', action: () => this.switchScreen(this.optionsContainer) },
-      { text: 'Story', action: () => this.switchScreen(this.storyContainer) }
-    ];
-
-    let yPos = -40;
-    menuOptions.forEach(option => {
-      const button = this.createButton(0, yPos, option.text, option.action);
-      this.mainMenuContainer.add(button);
-      yPos += 70;
-    });
-  }
-
-  // --- Builds the "How to Play" content ---
-  createHowToPlayScreen() {
-    // Semi-transparent background for readability
-    const bgRect = this.add.rectangle(0, 0, 600, 450, 0x000000, 0.7);
-    bgRect.setStrokeStyle(2, 0xff4444);
-    this.howToPlayContainer.add(bgRect);
-
-    const title = this.add.text(0, -180, "How to Play", {
-      fontSize: '40px', fontFamily: 'Arial', color: '#ff4444', stroke: '#000000', strokeThickness: 4
-    }).setOrigin(0.5);
-    this.howToPlayContainer.add(title);
-
-    const instructions = [
-      "⚔️ Dark forces are invading!",
-      "⚔️ Type the words above an enemy's head.",
-      "⚔️ Press ENTER to cast your spell and destroy them.",
-      "⚔️ Defeat powerful BOSSES by typing full sentences.",
-      "⚔️ Help friendly ALLIES to gain powerful bonuses.",
-      "⚔️ Don't let enemies reach the bottom of the screen!",
-    ];
-
-    let yPos = -110;
-    instructions.forEach(line => {
-      const text = this.add.text(0, yPos, line, {
-        fontSize: '20px', fontFamily: 'Arial', color: '#ffffff', align: 'center', wordWrap: { width: 550 }
-      }).setOrigin(0.5);
-      this.howToPlayContainer.add(text);
-      yPos += 45;
-    });
-
-    const backButton = this.createButton(0, 180, 'Back to Menu', () => this.switchScreen(this.mainMenuContainer));
-    this.howToPlayContainer.add(backButton);
-  }
-
-  // --- Builds Options Screen ---
-  createOptionsScreen() {
-    const bgRect = this.add.rectangle(0, 0, 600, 450, 0x000000, 0.7);
-    bgRect.setStrokeStyle(2, 0xff4444);
-    this.optionsContainer.add(bgRect);
-
-    const title = this.add.text(0, -180, "Options", {
-      fontSize: '40px', fontFamily: "'MedievalSharp', cursive", color: '#ff4444', stroke: '#000000', strokeThickness: 4
-    }).setOrigin(0.5);
-    this.optionsContainer.add(title);
-
-    const optionsText = [
-      "Volume: 100%",
-      "Difficulty: Normal",
-      "Language: English",
-      "Graphics: High"
-    ];
-
-    let yPos = -80;
-    optionsText.forEach(line => {
-      const text = this.add.text(0, yPos, line, {
-        fontSize: '24px', fontFamily: 'Arial', color: '#ffffff', align: 'center'
-      }).setOrigin(0.5);
-      this.optionsContainer.add(text);
-      yPos += 50;
-    });
-
-    const backButton = this.createButton(0, 180, 'Back to Menu', () => this.switchScreen(this.mainMenuContainer));
-    this.optionsContainer.add(backButton);
-  }
-
-  // --- Builds Story Screen ---
-  createStoryScreen() {
-    const bgRect = this.add.rectangle(0, 0, 600, 450, 0x000000, 0.8);
-    bgRect.setStrokeStyle(2, 0xffaa00);
-    this.storyContainer.add(bgRect);
-
-    const title = this.add.text(0, -180, "The Story So Far...", {
-      fontSize: '40px', fontFamily: "'MedievalSharp', cursive", color: '#ffaa00', stroke: '#000000', strokeThickness: 4
-    }).setOrigin(0.5);
-    this.storyContainer.add(title);
-
-    const storyText = [
-      "The ancient realm of Delfrost has been invaded by dark forces.",
-      "As the legendary TypeSlayer, you must channel the magic of words to defend your kingdom.",
-      "Use your typing speed and precision to cast spells, aid allies, and defeat the demon lords.",
-      "The fate of Delfrost lies in your hands... and your keyboard!"
-    ];
-
-    let yPos = -100;
-    storyText.forEach(line => {
-      const text = this.add.text(0, yPos, line, {
-        fontSize: '20px', fontFamily: 'Arial', color: '#cccccc', align: 'center', wordWrap: { width: 550 }, lineSpacing: 10
-      }).setOrigin(0.5);
-      this.storyContainer.add(text);
-      yPos += 70;
-    });
-
-    const backButton = this.createButton(0, 180, 'Back to Menu', () => this.switchScreen(this.mainMenuContainer));
-    this.storyContainer.add(backButton);
-  }
-
-  // --- A helper function to create consistent buttons ---
-  createButton(x, y, text, action) {
-    const button = this.add.text(x, y, text, {
-      fontSize: '32px',
-      fontFamily: 'Arial',
-      color: '#cccccc',
-      stroke: '#000000',
-      strokeThickness: 4,
-      align: 'center'
-    }).setOrigin(0.5).setInteractive();
-
-    button.on('pointerover', () => button.setStyle({ color: '#ff4444' }));
-    button.on('pointerout', () => button.setStyle({ color: '#cccccc' }));
-    button.on('pointerdown', action);
-
-    return button;
-  }
-}
-
-
 class PlayScene extends Phaser.Scene {
-  constructor() {
+  constructor({ practiceLevel = null } = {}) {
     super({ key: "PlayScene" });
+    this.practiceLevel = practiceLevel;
   }
 
   preload() {
@@ -325,31 +140,6 @@ class PlayScene extends Phaser.Scene {
       .fillRect(0, 0, 6, 6)
       .generateTexture('particle', 6, 6)
       .destroy();
-
-    // Create energy burst texture
-    this.add.graphics()
-      .fillGradientStyle(0x00ff88, 0x00ff88, 0x88ff00, 0x88ff00)
-      .fillCircle(8, 8, 8)
-      .generateTexture('energy', 16, 16)
-      .destroy();
-      
-    // Create Projectile Texture (An arrow)
-    const arrow = this.add.graphics();
-    arrow.lineStyle(2, 0xcccccc, 1);
-    arrow.fillStyle(0xffffff, 1);
-    arrow.beginPath();
-    arrow.moveTo(0, 4);
-    arrow.lineTo(12, 4);
-    arrow.lineTo(12, 0);
-    arrow.lineTo(20, 5);
-    arrow.lineTo(12, 10);
-    arrow.lineTo(12, 6);
-    arrow.lineTo(0, 6);
-    arrow.closePath();
-    arrow.fillPath();
-    arrow.strokePath();
-    arrow.generateTexture('arrow', 20, 10);
-    arrow.destroy();
   }
 
   create() {
@@ -360,6 +150,7 @@ class PlayScene extends Phaser.Scene {
       console.error("🔥 FATAL ERROR: Word list or sentence parts JSON not found!");
       return; 
     }
+    this.createArrowTexture();
 
     // --- PLAYER ANIMATIONS ---
     // player-sword.png: 24-column LPC spritesheet (64x64 frames)
@@ -382,12 +173,10 @@ class PlayScene extends Phaser.Scene {
         repeat: 0 
     });
 
-    // 4. BOW SHOOT UP — bow-shooting.png is 18-column LPC sheet
-    // Row 4: Thrust/Shoot Up (frames 72-79) — bow draw and release facing up
     this.anims.create({
         key: 'bow-shoot-up',
-        frames: this.anims.generateFrameNumbers('player-bow', { start: 72, end: 79 }),
-        frameRate: 15,
+        frames: this.anims.generateFrameNumbers('player-bow', { start: BOW_FIRST_FRAME, end: BOW_LAST_FRAME }),
+        frameRate: BOW_FRAME_RATE,
         repeat: 0
     });
 
@@ -408,19 +197,22 @@ class PlayScene extends Phaser.Scene {
         repeat: 0
     });
 
+    this.submissionId = Phaser.Utils.String.UUID();
+    this.typingSpeed = new TypingSpeed();
     // --- GAME STATE ---
     this.gameState = {
       score: 0,
-      level: 1,
+      level: this.practiceLevel ?? 1,
       lives: 3,
       gameOver: false,
       enemySpeed: 4000, 
       spawnRate: 2500, 
       wordsTyped: 0,
       correctWords: 0,
+      alliesHelped: 0,
+      livesLost: 0,
       totalCharactersTyped: 0,
       correctCharacters: 0,
-      errorCharacters: 0,
       startTime: Date.now(),
       currentInput: "",
       bossActive: false,
@@ -451,23 +243,15 @@ class PlayScene extends Phaser.Scene {
     this.hitParticles = this.add.particles(0, 0, 'particle', {
       speed: { min: 100, max: 200 },
       scale: { start: 1.2, end: 0 },
-      lifespan: 1000,
-      quantity: 12,
-      emitting: false
-    });
-
-    this.magicParticles = this.add.particles(0, 0, 'energy', {
-      speed: { min: 50, max: 150 },
-      scale: { start: 0.8, end: 0.3 },
-      lifespan: 1200,
+      lifespan: 400,
+      tint: 0xc46b46,
       quantity: 8,
-      emitting: false,
-      alpha: { start: 0.8, end: 0 }
+      emitting: false
     });
 
     // --- UI ---
     this.scoreText = this.add.text(20, 20, 'Score: 0', { fontSize: '24px', fontFamily: 'Courier New, monospace', fill: '#ff6b9d', stroke: '#000033', strokeThickness: 2 });
-    this.levelText = this.add.text(20, 50, 'Level: 1', { fontSize: '24px', fontFamily: 'Courier New, monospace', fill: '#a8e6cf', stroke: '#000033', strokeThickness: 2 });
+    this.levelText = this.add.text(20, 50, `Road: ${this.gameState.level}`, { fontSize: '24px', fontFamily: 'Courier New, monospace', fill: '#a8e6cf', stroke: '#000033', strokeThickness: 2 });
     this.livesText = this.add.text(20, 80, 'Lives: 3', { fontSize: '24px', fontFamily: 'Courier New, monospace', fill: '#ffd93d', stroke: '#000033', strokeThickness: 2 });
     this.wpmText = this.add.text(650, 20, 'WPM: 0', { fontSize: '24px', fontFamily: 'Courier New, monospace', fill: '#a29bfe', stroke: '#000033', strokeThickness: 2 });
     this.comboText = this.add.text(650, 50, 'Combo: x1', { fontSize: '20px', fontFamily: 'Courier New, monospace', fill: '#ffaa00', stroke: '#000033', strokeThickness: 2 });
@@ -485,27 +269,28 @@ class PlayScene extends Phaser.Scene {
 
     this.player = new Player(this, 400, 650); 
 
-    this.startGame();
-    this.updateBossProgress();
+    if (!this.practiceLevel) {
+      this.startGame();
+      this.updateBossProgress();
+    }
 
     if (this.enemyTimer) {
       this.enemyTimer.paused = true;
     }
     
     this.player.playIntroSequence(() => {
+      if (this.practiceLevel) {
+        this.spawnBoss();
+        return;
+      }
       if (this.enemyTimer) {
         this.enemyTimer.paused = false; 
         this.enemyTimer.delay = this.gameState.spawnRate; 
       }
       this.showNotification("TYPE TO SURVIVE!", '#ff0000', 2000);
+      this.say('welcome');
     });
 
-    // Keyboard restart listener for GameOver screen
-    this.input.keyboard.on("keydown", (event) => {
-      if (this.gameState.gameOver && (event.key === ' ' || event.key === 'Enter')) {
-        this.scene.start("MenuScene");
-      }
-    });
   }
 
   getWordsForLevel(level) {
@@ -589,10 +374,11 @@ class PlayScene extends Phaser.Scene {
     if (this.gameState.enemiesKilled < this.gameState.enemiesPerBoss) return;
 
     const remainingMinions = this.enemyGroup.getChildren().filter(
-      e => e.active && !e.getData('matched') && !e.getData('isBoss')
+      enemy => enemy.active && !enemy.getData('isBoss')
     );
 
     if (remainingMinions.length === 0) {
+      if (this.enemyTimer) this.enemyTimer.paused = true;
       this.bossSpawnPending = true;
       this.time.delayedCall(600, () => {
         this.bossSpawnPending = false;
@@ -760,7 +546,7 @@ spawnRegularEnemy() {
       finishedEnemy.setData('matched', true);
       if (!this.gameState.shield) {
         this.loseLife();
-        this.createMagicalExplosion(finishedEnemy.x, finishedEnemy.y, '#ff4444', 'miss');
+        this.playMissImpact(finishedEnemy.x, finishedEnemy.y);
       } else {
         this.gameState.shield = false;
         this.updateStatusDisplay();
@@ -783,19 +569,13 @@ spawnRegularEnemy() {
     return hpByLevel[level] || 3;
   }
 
-  getBossSpeedForLevel(level) {
-    // Higher = slower descent = more time to type
-    const speedByLevel = { 1: 16000, 2: 13000, 3: 15000, 4: 9000, 5: 8000 };
-    return speedByLevel[level] || 10000;
-  }
-
   spawnBoss() {
+    this.typingSpeed.endBurst();
     this.gameState.bossActive = true;
     const bossType = enemyTypes.boss;
 
     // Scale boss difficulty per level
     const bossHp = this.getBossHpForLevel(this.gameState.level);
-    const bossSpeed = this.getBossSpeedForLevel(this.gameState.level);
 
     // Get boss line for current level
     const line = this.generateBossSentence(this.gameState.level);
@@ -844,47 +624,62 @@ spawnRegularEnemy() {
 
     // Dramatic boss entrance
     this.showNotification("🔥 BOSS APPROACHES! 🔥", '#ff0088', 2000);
+    combatAudio.cue('bossEnter');
+    this.say('boss-' + this.gameState.level);
+
+    this.approachBoss(boss, bossLineText);
+  }
+
+  approachBoss(boss, wordText) {
+    if (this.practiceLevel) {
+      boss.setData('tween', this.tweens.add({
+        targets: [boss, wordText],
+        y: target => target === boss ? 205 : 145,
+        duration: 600,
+        onComplete: () => boss.stop()
+      }));
+      return;
+    }
 
     // Animate boss descent
     const tween = this.tweens.add({
-      targets: [boss, bossLineText],
-      y: 450, // Move towards player but stop in front of them
-      duration: bossSpeed,
+      targets: [boss, wordText],
+      y: target => target === boss ? 450 : 390,
+      duration: bossApproachMs(this.gameState.level, boss.getData('word')),
       ease: 'Linear',
       onComplete: () => {
         if (!boss.getData('matched') && !this.gameState.gameOver) {
           boss.play('villain-slash-down');
-          boss.once('animationcomplete', () => {
-            if (this.gameState.gameOver || !boss.active) return;
+          boss.once('animationcomplete-villain-slash-down', () => {
+            if (this.gameState.gameOver || !boss.active || boss.getData('matched')) return;
             if (!this.gameState.shield) {
               this.loseLife();
-              this.createMagicalExplosion(boss.x, boss.y + 50, '#ff0088', 'boss_miss');
+              this.playMissImpact(boss.x, boss.y + 50);
             } else {
               this.gameState.shield = false;
               this.updateStatusDisplay();
               this.showNotification("🛡️ Shield absorbed boss damage!", '#ffaa00', 1500);
             }
             if (!this.gameState.gameOver && boss.active) {
-              this.retreatBoss(boss, bossLineText, false);
+              this.retreatBoss(boss, wordText, false);
             }
           });
-        } else {
-          this.gameState.bossActive = false;
-          if (boss.active) boss.destroy();
-          if (bossLineText.active) bossLineText.destroy();
         }
       }
     });
 
     if (this.gameState.timeSlowActive) {
       tween.setTimeScale(0.5);
-      boss.anims.setTimeScale(0.5);
+      boss.anims.timeScale = 0.5;
     }
 
     boss.setData('tween', tween);
   }
 
   retreatBoss(boss, wordText, generateNewWord = true) {
+    this.typingSpeed.endBurst();
+    boss.setData('matched', true);
+    this.bridge?.onBossUpdate?.({ active: true, sentence: '', typedCount: 0, retreating: true });
     this.tweens.add({
       targets: [boss, wordText],
       y: -100,
@@ -908,40 +703,7 @@ spawnRegularEnemy() {
         boss.setData('matched', false);
         boss.play('villain-walk-down'); 
         
-        const newTween = this.tweens.add({
-          targets: [boss, wordText],
-          y: 450,
-          duration: this.getBossSpeedForLevel(this.gameState.level),
-          ease: 'Linear',
-          onComplete: () => {
-             if (!boss.getData('matched') && !this.gameState.gameOver) {
-               boss.play('villain-slash-down');
-               boss.once('animationcomplete', () => {
-                 if (this.gameState.gameOver || !boss.active) return;
-                 if (!this.gameState.shield) {
-                   this.loseLife();
-                   this.createMagicalExplosion(boss.x, boss.y + 50, '#ff0088', 'boss_miss');
-                 } else {
-                   this.gameState.shield = false;
-                   this.updateStatusDisplay();
-                   this.showNotification("🛡️ Shield absorbed boss damage!", '#ffaa00', 1500);
-                 }
-                 if (!this.gameState.gameOver && boss.active) {
-                   this.retreatBoss(boss, wordText, false);
-                 }
-               });
-             } else {
-                 this.gameState.bossActive = false;
-                 if (boss.active) boss.destroy();
-                 if (wordText.active) wordText.destroy();
-             }
-          }
-        });
-        if (this.gameState.timeSlowActive) {
-          newTween.setTimeScale(0.5);
-          boss.anims.setTimeScale(0.5);
-        }
-        boss.setData('tween', newTween);
+        this.approachBoss(boss, wordText);
       }
     });
   }
@@ -982,31 +744,29 @@ spawnRegularEnemy() {
 
       if (targetEnemy) {
         spellCast = true;
-        const attackType = this.player.attack(targetEnemy.x, targetEnemy.y);
+        this.gameState.enemiesDefeated = (this.gameState.enemiesDefeated || 0) + 1;
         const damage = targetEnemy.getData('hp');
-        this.damageEnemy(targetEnemy, damage, attackType);
+        this.damageEnemy(targetEnemy, damage);
       }
     }
 
     if (spellCast) {
       this.gameState.wordsTyped++;
       this.gameState.correctWords++;
-      this.gameState.totalCharactersTyped += spellText.length;
-      this.gameState.correctCharacters += spellText.length;
+      this.typingSpeed.endBurst();
 
       if (!allyHelped) {
         const prevMultiplier = this.gameState.comboMultiplier;
         this.gameState.comboCount++;
         this.gameState.comboMultiplier = Math.min(5, Math.floor(this.gameState.comboCount / 3) + 1);
         this.gameState.maxCombo = Math.max(this.gameState.maxCombo, this.gameState.comboCount);
-        if (this.gameState.comboMultiplier > prevMultiplier) {
+        if (this.gameState.comboMultiplier === 5 && this.gameState.comboMultiplier > prevMultiplier) {
           this.fxManager.playCombo(650, 95);
+          combatAudio.cue('combo');
         }
         this.updateComboDisplay();
       }
 
-      this.updateWPM();
-      this.fxManager.playCollectBurst(this.player.x, this.player.y - 40);
       this.syncWordsToBridge();
       return true;
     }
@@ -1023,11 +783,12 @@ spawnRegularEnemy() {
     const expectedChar = sentence[this.bossTypedCount];
 
     // Case-insensitive character match so player doesn't fail on capital letters
-    if (char.toLowerCase() === (expectedChar || '').toLowerCase()) {
+    const correct = char.toLowerCase() === (expectedChar || '').toLowerCase();
+    this.recordTypingSpeed(correct ? 1 : 0);
+    if (correct) {
       this.bossTypedCount++;
       this.gameState.totalCharactersTyped++;
       this.gameState.correctCharacters++;
-      this.updateWPM();
 
       this.updateBossWordDisplay(boss, this.bossTypedCount);
 
@@ -1039,14 +800,14 @@ spawnRegularEnemy() {
 
       // Whole sentence typed!
       if (this.bossTypedCount >= sentence.length) {
+        this.typingSpeed.endBurst();
         this.bossTypedCount = 0;
-        const attackType = this.player.attack(boss.x, boss.y);
-        this.damageEnemy(boss, 1, attackType);
+        this.gameState.wordsTyped += sentence.trim().split(/\s+/).length;
+        this.damageEnemy(boss, 1);
       }
       return true;
     } else {
       this.gameState.totalCharactersTyped++;
-      this.gameState.errorCharacters++;
       this.gameState.comboCount = 0;
       this.gameState.comboMultiplier = 1;
       this.updateComboDisplay();
@@ -1088,7 +849,7 @@ spawnRegularEnemy() {
     this.enemyGroup.getChildren().forEach((enemy) => {
       if (enemy.active && !enemy.getData('matched') && !enemy.getData('isBoss')) {
         words.push({
-          id: enemy.getData('id') || enemy.getData('word'),
+          id: enemy.name || (enemy.name = Phaser.Utils.String.UUID()),
           word: enemy.getData('word'),
           type: enemy.getData('type'),
           color: enemy.getData('color') || '#ffaa44',
@@ -1115,6 +876,7 @@ spawnRegularEnemy() {
   }
 
   helpAlly(ally) {
+    this.gameState.alliesHelped++;
     ally.setData('matched', true);
 
     // Stop movement
@@ -1133,14 +895,15 @@ spawnRegularEnemy() {
         this.livesText.setText(`Lives: ${this.gameState.lives}`);
         break;
 
-      case 'combo_multiplier':
+      case 'combo_multiplier': {
         const prevMult = this.gameState.comboMultiplier;
         this.gameState.comboMultiplier = Math.min(5, this.gameState.comboMultiplier + 2);
-        if (this.gameState.comboMultiplier > prevMult) {
+        if (this.gameState.comboMultiplier === 5 && this.gameState.comboMultiplier > prevMult) {
           this.fxManager.playCombo(650, 95);
         }
         break;
 
+      }
       case 'time_slow':
         this.activateTimeSlow();
         break;
@@ -1153,7 +916,8 @@ spawnRegularEnemy() {
     // Show benefit message
     this.showNotification(message, '#00ff88', 2000);
     this.fxManager.playCollectBurst(ally.x, ally.y);
-    this.createMagicalExplosion(ally.x, ally.y, '#00ff88', 'ally_help');
+    combatAudio.cue('ally');
+    this.say(benefit);
 
     // Destroy ally with magical effect
     const wordText = ally.getData('wordText');
@@ -1186,7 +950,7 @@ spawnRegularEnemy() {
         tween.setTimeScale(0.5);
       }
       if (enemy.anims) {
-        enemy.anims.setTimeScale(0.5);
+        enemy.anims.timeScale = 0.5;
       }
     });
 
@@ -1199,7 +963,7 @@ spawnRegularEnemy() {
           tween.setTimeScale(1.0);
         }
         if (enemy.anims) {
-          enemy.anims.setTimeScale(1.0);
+          enemy.anims.timeScale = 1;
         }
       });
       this.updateStatusDisplay();
@@ -1251,11 +1015,13 @@ spawnRegularEnemy() {
       this.bridge?.onBossUpdate?.({ active: false, sentence: '', typedCount: 0 });
       this.gameState.enemiesKilled = 0;
       this.fxManager.playBossDeath(enemy.x, enemy.y);
-      this.createMagicalExplosion(enemy.x, enemy.y, '#ffaa00', 'boss_death');
+      combatAudio.cue('bossDown');
       this.showNotification("🎉 BOSS DEFEATED! 🎉", '#ffaa00', 1500);
       
       // Level up after boss defeat
-      if (this.gameState.level < 5) {
+      if (this.practiceLevel) {
+        this.time.delayedCall(900, () => this.gameOver(true));
+      } else if (this.gameState.level < 5) {
         this.time.delayedCall(2000, () => {
           if (!this.gameState.gameOver) {
             this.levelUp(this.gameState.level + 1);
@@ -1272,7 +1038,6 @@ spawnRegularEnemy() {
     } else {
       this.gameState.enemiesKilled++;
       this.fxManager.playEnemyDeath(enemy.x, enemy.y);
-      this.createMagicalExplosion(enemy.x, enemy.y, '#00ff88', 'enemy_death');
     }
 
     if (this.gameState.comboMultiplier > 1) {
@@ -1286,146 +1051,89 @@ spawnRegularEnemy() {
     this.checkAndSpawnBoss();
   }
 
-  damageEnemy(enemy, damage, attackType) {
-    const currentHp = enemy.getData('hp');
-    const newHp = currentHp - damage;
-    const isBoss = enemy.getData('isBoss');
+  damageEnemy(enemy, damage) {
+    enemy.setData('matched', true);
+    enemy.getData('tween')?.stop();
+    const attackType = this.player.attack(enemy.x, enemy.y);
+    const hit = () => {
+      if (enemy.active && !this.gameState.gameOver) this.applyAttackImpact(enemy, damage, attackType);
+    };
+    this.time.delayedCall(ATTACK_CONTACT_MS[attackType], () => {
+      if (!enemy.active || this.gameState.gameOver) return;
+      if (attackType === 'bow') {
+        combatAudio.cue('arrow');
+        this.fireArrow(enemy.x, enemy.y - 8, hit);
+      } else {
+        hit();
+      }
+    });
+    if (attackType === 'slash') combatAudio.cue('slash');
+  }
 
+  applyAttackImpact(enemy, damage, attackType) {
+    const newHp = enemy.getData('hp') - damage;
     enemy.setData('hp', newHp);
+    combatAudio.cue(enemy.getData('isBoss') ? 'bossHit' : 'hit');
+    if (attackType === 'slash') this.fxManager.playSwordSlash(enemy.x, enemy.y);
+    const impactAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+    this.fxManager.playHitSpark(enemy.x, enemy.y - 8, impactAngle);
 
     if (newHp <= 0) {
-      // 1. Mark as defeated so it can't be typed again
-      enemy.setData('matched', true);
-      const tween = enemy.getData('tween');
-      if (tween) tween.stop();
-      
+      this.handleEnemyDefeat(enemy);
+    } else if (enemy.getData('isBoss')) {
+      if (!combatAudio.preferences.reducedEffects) {
+        enemy.setTintFill(0xffdc98);
+        this.time.delayedCall(65, () => { if (enemy.active) enemy.clearTint(); });
+      }
+      this.fxManager.playBossHit(enemy.x, enemy.y);
+      this.showNotification('Boss HP ' + newHp + '/' + enemy.getData('maxHp'), '#ff0088', 1000);
       const wordText = enemy.getData('wordText');
-      if (wordText) wordText.setText(''); // Clear text immediately
-
-      if (attackType === 'bow') {
-        // 2. Fire Visual Projectile for cast attacks
-        this.fireMagicMissile(this.player.x, this.player.y - 40, enemy.x, enemy.y, () => {
-          // 3. EXPLOSION & CLEANUP (Runs when missile hits)
-          this.handleEnemyDefeat(enemy);
-        });
-      } else { // 'slash'
-        // 2. Play sword slash effect, hit spark, and defeat enemy
-        this.fxManager.playSwordSlash(enemy.x, enemy.y);
-        this.fxManager.playHitSpark(enemy.x, enemy.y);
-        this.handleEnemyDefeat(enemy);
-      }
-
-    } else if (isBoss) {
-        // Boss Hit (Non-fatal) - Instant effect
-        if (attackType === 'slash') {
-          this.fxManager.playSwordSlash(enemy.x, enemy.y);
-        }
-        this.fxManager.playBossHit(enemy.x, enemy.y);
-        this.createMagicalExplosion(enemy.x, enemy.y, '#ff4444', 'boss_hit');
-        this.showNotification(`Boss HP: ${newHp}/${enemy.getData('maxHp')}`, '#ff0088', 1000);
-        
-        enemy.setData('matched', true);
-        const tween = enemy.getData('tween');
-        if (tween) tween.stop();
-        const wordText = enemy.getData('wordText');
-        wordText.setAlpha(0);
-
-        this.bridge?.onBossUpdate?.({
-          active: true,
-          sentence: '⚡ CRITICAL HIT! BOSS RETREATING...',
-          typedCount: 0,
-          retreating: true
-        });
-
-        this.retreatBoss(enemy, wordText, true);
-    } else if (!isBoss) {
-      // Regular Hit (Instant)
-      if (attackType === 'slash') {
-        this.fxManager.playSwordSlash(enemy.x, enemy.y);
-      }
-      this.fxManager.playHitSpark(enemy.x, enemy.y);
-      this.createMagicalExplosion(enemy.x, enemy.y, '#ffaa00', 'hit');
+      wordText.setAlpha(0);
+      this.retreatBoss(enemy, wordText, true);
     }
-    
     this.updateBossProgress();
   }
 
-  // === NEW HELPER: FIRE MAGIC MISSILE ===
-  fireMagicMissile(fromX, fromY, toX, toY, onComplete) {
-      // Calculate speed (pixels per second)
-      const speed = 700;
-      const dist = Phaser.Math.Distance.Between(fromX, fromY, toX, toY);
-      const duration = (dist / speed) * 1000;
-
-      // Create missile sprite
-      const missile = this.add.image(fromX, fromY, 'arrow');
-      missile.setRotation(Phaser.Math.Angle.Between(fromX, fromY, toX, toY));
-      missile.setTint(0xffaa00); 
-      this.projectileGroup.add(missile);
-
-      // Tween it to target
-      this.tweens.add({
-          targets: missile,
-          x: toX,
-          y: toY,
-          duration: duration,
-          ease: 'Linear',
-          onComplete: () => {
-              missile.destroy();
-              this.fxManager.playHitSpark(toX, toY);
-              if (onComplete) onComplete();
-          }
-      });
+  createArrowTexture() {
+    if (this.textures.exists('flight-arrow')) return;
+    const sheet = this.textures.get('player-bow').getSourceImage();
+    const texture = this.textures.createCanvas('flight-arrow', 24, 4);
+    const { context } = texture;
+    // The right-facing arrow in frame 348 overlaps the bow above and below its shaft.
+    const x = 6 * 64 + 39;
+    const y = 19 * 64 + 28;
+    context.drawImage(sheet, x, y + 1, 24, 2, 0, 1, 24, 2);
+    context.drawImage(sheet, x + 19, y, 5, 1, 19, 0, 5, 1);
+    context.drawImage(sheet, x + 19, y + 3, 5, 1, 19, 3, 5, 1);
+    texture.refresh();
   }
 
-  createMagicalExplosion(x, y, color, type) {
-    const colorValue = Phaser.Display.Color.HexStringToColor(color).color;
+  fireArrow(toX, toY, onImpact) {
+    const fromX = this.player.x + 9;
+    const fromY = this.player.y - 37;
+    const duration = Phaser.Math.Distance.Between(fromX, fromY, toX, toY) * 1.05;
+    const arrow = this.add.image(fromX, fromY, 'flight-arrow')
+      .setOrigin(0.9, 0.5)
+      .setScale(1.75)
+      .setDepth(17)
+      .setRotation(Phaser.Math.Angle.Between(fromX, fromY, toX, toY));
 
-    // Different particle effects for different events
-    switch (type) {
-      case 'boss_death':
-        this.hitParticles.setPosition(x, y);
-        this.hitParticles.setConfig({
-          tint: colorValue,
-          speed: { min: 150, max: 300 },
-          quantity: 20,
-          lifespan: 1500
-        });
-        this.hitParticles.explode(20);
+    this.projectileGroup.add(arrow);
+    this.tweens.add({
+      targets: arrow,
+      x: toX,
+      y: toY,
+      duration,
+      onComplete: () => {
+        arrow.destroy();
+        onImpact();
+      }
+    });
+  }
 
-        this.magicParticles.setPosition(x, y);
-        this.magicParticles.explode(15);
-        break;
-
-      case 'boss_hit':
-        this.magicParticles.setPosition(x, y);
-        this.magicParticles.setConfig({
-          tint: colorValue,
-          quantity: 8
-        });
-        this.magicParticles.explode(8);
-        break;
-
-      case 'ally_help':
-        this.magicParticles.setPosition(x, y);
-        this.magicParticles.setConfig({
-          tint: colorValue,
-          speed: { min: 80, max: 150 },
-          quantity: 12,
-          lifespan: 1500
-        });
-        this.magicParticles.explode(12);
-        break;
-
-      default:
-        this.hitParticles.setPosition(x, y);
-        this.hitParticles.setConfig({
-          tint: colorValue,
-          speed: { min: 100, max: 200 },
-          quantity: 8
-        });
-        this.hitParticles.explode(8);
-    }
+  playMissImpact(x, y) {
+    if (combatAudio.preferences.reducedEffects) return;
+    this.hitParticles.explode(8, x, y);
   }
 
   updateScore(points) {
@@ -1435,19 +1143,9 @@ spawnRegularEnemy() {
     // Note: Level progression is now handled by defeating bosses in handleEnemyDefeat
   }
 
-  updateWPM() {
-    const timeElapsed = (Date.now() - this.gameState.startTime) / 60000; // minutes
-    if (timeElapsed < 0.0167) return; // Wait at least 1 second before calculating
-    
-    // Standard WPM calculation: (net characters typed / 5) / minutes
-    const netWPM = Math.round(((this.gameState.totalCharactersTyped - this.gameState.errorCharacters) / 5) / timeElapsed) || 0;
-    
-    // Use net WPM for display (more accurate for typing tests)
-    const displayWPM = Math.max(0, netWPM);
-    this.wpmText.setText(`WPM: ${displayWPM}`);
-    
-    // Store current WPM for game session tracking
-    this.gameState.currentWPM = displayWPM;
+  recordTypingSpeed(correctCharacters) {
+    this.typingSpeed.record(correctCharacters);
+    this.wpmText.setText(`WPM: ${this.typingSpeed.wpm}`);
   }
 
   updateBossProgress() {
@@ -1470,7 +1168,7 @@ spawnRegularEnemy() {
 
   levelUp(newLevel) {
     this.gameState.level = newLevel;
-    this.levelText.setText(`Level: ${this.gameState.level}`);
+    this.levelText.setText(`Road: ${this.gameState.level}`);
 
     // Increase difficulty more gradually
     this.gameState.enemySpeed = Math.max(2500, 4200 - (this.gameState.level * 300));
@@ -1500,6 +1198,7 @@ spawnRegularEnemy() {
     if (this.rangeCircle) this.rangeCircle.setVisible(false);
 
     this.showNotification(`🌟 Level ${this.gameState.level}! 🌟`, '#ffaa00', 2000);
+    this.say('road-' + this.gameState.level);
 
     // Player walks off-screen, background changes, player walks back in
     this.player.playLevelTransition(
@@ -1531,7 +1230,9 @@ spawnRegularEnemy() {
   }
 
   loseLife() {
+    combatAudio.cue('damage');
     this.gameState.lives--;
+    this.gameState.livesLost++;
     this.livesText.setText(`Lives: ${this.gameState.lives}`);
 
     // Spawn a healer if one hasn't been spawned this level
@@ -1548,13 +1249,16 @@ spawnRegularEnemy() {
     if (this.gameState.lives <= 0) {
       this.gameOver();
     } else {
-      this.cameras.main.shake(400, 0.03);
+      if (!combatAudio.preferences.reducedEffects) this.cameras.main.shake(280, 0.018);
       this.showNotification('💀 Life Lost! 💀', '#ff4444', 1000);
     }
   }
 
   gameOver(isVictory = false) {
+    if (this.gameState.gameOver) return;
     this.gameState.gameOver = true;
+    combatAudio.cue(isVictory ? 'victory' : 'defeat');
+    this.say(this.practiceLevel ? 'practice-complete' : (isVictory ? 'victory' : 'defeat'));
 
     // Stop spawning
     if (this.enemyTimer) {
@@ -1575,91 +1279,32 @@ spawnRegularEnemy() {
     if (this.rangeCircle) this.rangeCircle.setVisible(false);
 
     // Trigger game session save if callback exists
-    if (this.onGameComplete) {
-      const gameSessionData = this.getGameSessionData(isVictory);
-      this.onGameComplete(gameSessionData);
-    }
-
-    this.showGameOverScreen(isVictory);
+    const result = this.getGameSessionData(isVictory);
+    this.onGameComplete?.(result, isVictory);
   }
 
   getGameSessionData(isVictory = false) {
     const timeElapsed = (Date.now() - this.gameState.startTime) / 1000;
-    const timeElapsedMinutes = timeElapsed / 60;
-    
-    const finalWPM = timeElapsedMinutes > 0 ? 
-      Math.round(((this.gameState.totalCharactersTyped - this.gameState.errorCharacters) / 5) / timeElapsedMinutes) : 0;
-    
     const charAccuracy = this.gameState.totalCharactersTyped > 0 ?
       Math.round((this.gameState.correctCharacters / this.gameState.totalCharactersTyped) * 100) : 0;
 
     return {
+      submissionId: this.submissionId || (this.submissionId = Phaser.Utils.String.UUID()),
       score: this.gameState.score,
       levelReached: this.gameState.level,
-      wpm: Math.max(0, finalWPM),
+      wpm: this.typingSpeed.wpm,
+      wpmVersion: ACTIVE_WPM_VERSION,
       accuracy: Math.max(0, charAccuracy),
       wordsTyped: this.gameState.wordsTyped || this.gameState.correctWords,
       durationSeconds: Math.round(timeElapsed),
-      gameMode: 'normal',
+      gameMode: this.practiceLevel ? 'practice' : 'normal',
       gameStats: {
-        enemiesDefeated: this.gameState.correctWords,
-        bossesDefeated: isVictory ? 5 : Math.floor(this.gameState.level - 1),
-        alliesHelped: this.allyGroup.children.entries.filter(ally => ally.getData('matched')).length || 0,
-        livesLost: Math.max(0, 3 - this.gameState.lives)
+        enemiesDefeated: this.gameState.enemiesDefeated || 0,
+        bossesDefeated: this.practiceLevel ? Number(isVictory) : (isVictory ? 5 : this.gameState.level - 1),
+        alliesHelped: this.gameState.alliesHelped,
+        livesLost: this.gameState.livesLost
       }
     };
-  }
-
-  showGameOverScreen(isVictory = false) {
-    // Dramatic overlay
-    this.add.rectangle(400, 300, 800, 600, 0x000000, 0.85);
-
-    // Game over / victory title
-    this.add.text(400, 120, isVictory ? 'DELFROST SAVED!' : 'QUEST FAILED', {
-      fontSize: isVictory ? '52px' : '64px',
-      fontFamily: 'Courier New, monospace',
-      fill: isVictory ? '#00ff88' : '#ff4444',
-      stroke: '#000033',
-      strokeThickness: 6
-    }).setOrigin(0.5);
-
-    // Final stats
-    const timeElapsed = (Date.now() - this.gameState.startTime) / 1000;
-    const timeElapsedMinutes = timeElapsed / 60;
-    
-    // Use proper WPM calculation: (correct characters / 5) / minutes
-    const finalWPM = timeElapsedMinutes > 0 ? 
-      Math.round(((this.gameState.totalCharactersTyped - this.gameState.errorCharacters) / 5) / timeElapsedMinutes) : 0;
-    
-    // Calculate character accuracy
-    const charAccuracy = this.gameState.totalCharactersTyped > 0 ?
-      Math.round((this.gameState.correctCharacters / this.gameState.totalCharactersTyped) * 100) : 0;
-
-    const statsText = [
-      `🏆 Final Score: ${this.gameState.score}`,
-      `⭐ Level Reached: ${this.gameState.level}`,
-      `⚔️ Enemies Defeated: ${this.gameState.correctWords}`,
-      `⚡ Final WPM: ${finalWPM}`,
-      `🎯 Accuracy: ${charAccuracy}%`,
-      `🔥 Max Combo: x${this.gameState.maxCombo}`,
-      `⏱️ Quest Duration: ${Math.round(timeElapsed)}s`
-    ].join('\n');
-
-    this.add.text(400, 320, statsText, {
-      fontSize: '18px',
-      fontFamily: 'Courier New, monospace',
-      fill: '#ffffff',
-      align: 'center',
-      lineSpacing: 10
-    }).setOrigin(0.5);
-
-    // Restart instruction
-    this.add.text(400, 480, 'Press SPACE or ENTER to return to the mystical realm', {
-      fontSize: '16px',
-      fontFamily: 'Arial',
-      fill: '#a8e6cf',
-      fontStyle: 'italic'
-    }).setOrigin(0.5);
   }
 
   showNotification(text, color, duration = 1500) {
@@ -1681,10 +1326,14 @@ spawnRegularEnemy() {
     });
   }
 
+  say(id) {
+    this.bridge?.onDialogue?.(voiceLines[id][1]);
+    combatAudio.speak(id);
+  }
+
   update(time, delta) {
-    // Update WPM and status displays periodically
+    // Update status and approaching words.
     if (!this.gameState.gameOver) {
-      this.updateWPM();
       this.updateStatusDisplay();
 
       this.bridgeSyncTimer = (this.bridgeSyncTimer || 0) + (delta || 16);
@@ -1704,39 +1353,68 @@ const config = {
   parent: 'game-container',
   backgroundColor: '#1a0a2e',
   pixelArt: true,
+  loader: { imageLoadType: 'HTMLImageElement' },
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: {
     default: 'arcade',
     arcade: {
       gravity: { y: 0 },
       debug: false
     }
-  },
-  scene: [MenuScene, PlayScene]
+  }
 };
 
 // Initialize game when DOM is ready
 let game = null;
 
-export function initializeGame(parentElement, onGameComplete, bridge) {
+export function initializeGame(parentElement, onGameComplete, bridge, options) {
   if (game) {
     game.destroy(true);
   }
 
   const gameConfig = {
     ...config,
-    parent: parentElement
+    parent: parentElement,
+    scene: [new PlayScene(options)]
   };
 
-  game = new Phaser.Game(gameConfig);
+  const instance = new Phaser.Game(gameConfig);
+  game = instance;
   
   // Set the game complete callback on the PlayScene and attach bridge
-  game.events.on('ready', () => {
-    const playScene = game.scene.getScene('PlayScene');
+  instance.events.on('ready', () => {
+    if (game !== instance) return;
+    const playScene = instance.scene.getScene('PlayScene');
     if (playScene) {
       if (onGameComplete) {
         playScene.onGameComplete = onGameComplete;
       }
       if (bridge) {
+        let pausedAt = null;
+        let wantsPause = Boolean(bridge.paused);
+        playScene.events.on('create', () => { if (wantsPause) bridge.setPaused(true); });
+        bridge.setPaused = (paused) => {
+          wantsPause = paused;
+          if (!playScene.gameState || playScene.gameState.gameOver) return;
+          if (paused && pausedAt === null) {
+            playScene.typingSpeed.endBurst();
+            pausedAt = Date.now();
+            instance.scene.pause('PlayScene');
+          }
+          if (!paused && pausedAt !== null) { playScene.gameState.startTime += Date.now() - pausedAt; pausedAt = null; instance.scene.resume('PlayScene'); }
+        };
+        bridge.recordInput = (inserted, value) => {
+          if (!playScene.gameState || playScene.gameState.gameOver || !inserted) return;
+          const targets = [...playScene.enemyGroup.getChildren(), ...playScene.allyGroup.getChildren()].filter(e => !e.getData('matched')).map(e => (e.getData('word') || '').toLowerCase());
+          const correct = targets.some(word => word.startsWith(value.toLowerCase()));
+          playScene.gameState.totalCharactersTyped += inserted.length;
+          if (correct) playScene.gameState.correctCharacters += inserted.length;
+          if (targets.length && inserted.length === 1) {
+            playScene.recordTypingSpeed(correct ? 1 : 0);
+          } else {
+            playScene.typingSpeed.endBurst();
+          }
+        };
         playScene.bridge = bridge;
         bridge.typeWord = (word) => playScene.typeWord(word);
         bridge.typeBossChar = (char) => playScene.typeBossChar(char);
@@ -1745,7 +1423,7 @@ export function initializeGame(parentElement, onGameComplete, bridge) {
     }
   });
   
-  return game;
+  return instance;
 }
 
 export function destroyGame() {

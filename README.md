@@ -1,22 +1,25 @@
-# TypeSlayer ⚔️
+# TypeSlayer
 
-TypeSlayer is a typing game where you fight off enemies by typing words and sentences. Type fast and accurately to defeat the forces of evil!
+Defend the five roads of Delfrost by typing enemy words, helping allies, and breaking bosses’ defenses one sentence at a time. The game supports guest runs, a short interactive tutorial, untimed practice for all five bosses, and server-timed ranked trials.
 
-## Setup Instructions
+## Run locally
 
-1. Clone the repository.
-2. Run `npm install` inside the `server` directory.
-3. Run `npm install` inside the `client` directory.
-4. Set up your `.env` file inside the `server` directory (e.g., `MONGO_URI`, `JWT_SECRET`).
-5. Open two terminal instances:
-   - In the first terminal, navigate to `server` and run `npm start`.
-   - In the second terminal, navigate to `client` and run `npm run dev`.
-6. Open the game in your browser at the provided Vite URL (typically `http://localhost:5173`).
+1. Install Node.js 22.12 or newer and start MongoDB.
+2. From `server`, run `npm ci`. Copy `.env.example` to `.env` and set a unique random `JWT_SECRET` of at least 32 characters.
+3. From `client`, run `npm ci`.
+4. In separate terminals, run `npm start` in `server` and `npm run dev` in `client`. Open the Vite URL, typically `http://localhost:3000`.
 
-## Features
-- Real-time WPM calculation.
-- Authentication & progress tracking (saved to a database).
-- Enemy pathing & boss fights.
-- Ally spawning that provide temporary boosts (slow-motion, extra lives).
+## Verify a release
 
-Enjoy the journey, hero!
+Run `npm test` and `npm audit` in `server`. In `client`, run `npm run lint`, `npm test -- --run`, `npm run build`, and `npm audit`. With MongoDB running, use `npx playwright install chromium` and `npm run test:e2e` to exercise the production build.
+
+The backend and deployment settings are in the [API guide](server/README.md). Track release sign-off in [Launch readiness](LAUNCH_READINESS.md).
+
+## Regenerate dialogue
+
+Edit the lines in `client/src/game/voiceLines.js`. With FFmpeg on your path, run these commands to regenerate the packaged MP3 files.
+
+```sh
+npm install --prefix .cache/voice-build @echogarden/espeak-ng-emscripten@0.3.5
+node tools/render-voices.mjs .cache/voice-build/node_modules/@echogarden/espeak-ng-emscripten/espeak-ng.js
+```

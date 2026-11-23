@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { initializeGame, destroyGame } from "../game/main.js";
 import { useAuth } from "../context/AuthContext";
-import axios from "axios";
+import { combatAudio } from "../game/CombatAudio";
 
-const Game = ({ onRestart }) => {
+const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatus }) => {
   const gameRef = useRef(null);
   const inputRef = useRef(null);
   const bridgeRef = useRef({});
@@ -17,24 +17,27 @@ const Game = ({ onRestart }) => {
     }
   });
 
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState(null);
+  const [dialogue, setDialogue] = useState('');
   const [activeWords, setActiveWords] = useState([]);
   const [bossState, setBossState] = useState({ active: false, sentence: '', typedCount: 0, retreating: false });
   const [bossError, setBossError] = useState(false);
   const [currentInput, setCurrentInput] = useState('');
-  const { user, isAuthenticated, updateUserStats } = useAuth();
+  const { user } = useAuth();
 
-  const handleGameComplete = async (gameSessionData) => {
-    if (!isAuthenticated) return;
-    try {
-      const response = await axios.post('/games/session', gameSessionData);
-      if (response.data.success) {
-        updateUserStats(response.data.updatedStats);
-      }
-    } catch (error) {
-      console.error('❌ Failed to save game session:', error);
-    }
-  };
-
+  useEffect(() => {
+    bridgeRef.current.paused = paused || blocked;
+    bridgeRef.current.setPaused?.(paused || blocked);
+    combatAudio.setPaused(paused || blocked);
+  }, [paused, blocked]);
+  useEffect(() => {
+    const hide = () => { if (document.hidden) setPaused(true); };
+    document.addEventListener('visibilitychange', hide);
+    return () => document.removeEventListener('visibilitychange', hide);
+  }, []);
+  const completionRef = useRef(onComplete);
+  completionRef.current = onComplete;
   const focusInput = useCallback(() => {
     if (inputRef.current) {
       inputRef.current.focus();
@@ -55,7 +58,7 @@ const Game = ({ onRestart }) => {
 
   useEffect(() => {
     if (gameRef.current) {
-      bridgeRef.current = {
+      Object.assign(bridgeRef.current, {
         onWordsUpdate: (words) => {
           setActiveWords(words);
         },
@@ -64,41 +67,30 @@ const Game = ({ onRestart }) => {
           if (boss.active) {
             setCurrentInput('');
           }
-        }
-      };
+        },
+        onDialogue: setDialogue
+      });
 
-      initializeGame(gameRef.current, handleGameComplete, bridgeRef.current);
+      initializeGame(gameRef.current, (data, victory) => {
+        setResult({ ...data, victory });
+        if (data.gameMode === 'normal') completionRef.current(data);
+      }, bridgeRef.current, { practiceLevel });
+      combatAudio.startMusic();
       focusInput();
     }
 
     return () => {
+      combatAudio.stopMusic();
+      combatAudio.setPaused(false);
       destroyGame();
     };
-  }, [focusInput]);
-
-  const handleRestartGame = () => {
-    if (gameRef.current) {
-      destroyGame();
-      setActiveWords([]);
-      setBossState({ active: false, sentence: '', typedCount: 0 });
-      setCurrentInput('');
-      initializeGame(gameRef.current, handleGameComplete, bridgeRef.current);
-      focusInput();
-    }
-  };
-
-  useEffect(() => {
-    if (onRestart) {
-      window.gameRestartHandler = handleRestartGame;
-    }
-    return () => {
-      delete window.gameRestartHandler;
-    };
-  }, [onRestart]);
+  }, [focusInput, practiceLevel]);
 
   // Keep input focused automatically on any typing action
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
+      if (paused || blocked || result || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.tagName === 'BUTTON') return;
       if (e.target.tagName === 'INPUT' && e.target !== inputRef.current) return;
       if (e.target.tagName === 'TEXTAREA') return;
       if (inputRef.current && document.activeElement !== inputRef.current) {
@@ -107,11 +99,13 @@ const Game = ({ onRestart }) => {
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, []);
+  }, [paused, blocked, result]);
 
   // Regular typing: Instant auto-slay on complete match
   const handleInputChange = (e) => {
-    if (bossState.active) return;
+    if (paused || blocked || bossState.active || result) return;
+    const inserted = e.nativeEvent.data || '';
+    bridgeRef.current.recordInput?.(inserted, e.target.value);
     const val = e.target.value;
     const trimmed = val.trim().toLowerCase();
 
@@ -126,6 +120,7 @@ const Game = ({ onRestart }) => {
 
   // Boss mode typing: character-by-character live progress with backspace support
   const handleKeyDown = (e) => {
+    if (paused || blocked || result) return;
     if (bossState.active) {
       if (e.key === 'Backspace') {
         e.preventDefault();
@@ -145,23 +140,47 @@ const Game = ({ onRestart }) => {
     }
   };
 
+  const bestKey = 'typeslayer.activeBest.' + (user?.id || 'guest');
+  let browserBest;
+  try { browserBest = Number(localStorage.getItem(bestKey)) || 0; }
+  catch { browserBest = 0; }
+  const personalBest = Math.max(user?.stats?.bestWPM || 0, browserBest, result?.gameMode === 'normal' ? result.wpm : 0);
+  useEffect(() => {
+    if (result?.gameMode !== 'normal' || !result.wpm) return;
+    try { localStorage.setItem(bestKey, String(Math.max(Number(localStorage.getItem(bestKey)) || 0, result.wpm))); }
+    catch { /* The current result still shows the best recorded WPM. */ }
+  }, [bestKey, result]);
+
   return (
-    <div className={`game-split-layout layout-${layoutSide}`} onClick={focusInput}>
+    <div><div className="game-controls" aria-label="Game controls">
+      {!result && <button className="pause-control" type="button" aria-pressed={paused} onClick={() => setPaused(!paused)}>{paused ? 'Resume quest' : 'Pause'}</button>}
+      <button type="button" onClick={onRestart}>{result ? 'Play again' : 'New run'}</button>
+      <button type="button" onClick={onHome}>Home</button>
+      <span role="status" className="save-status">{result && !practiceLevel ? saveStatus : (paused && !result ? 'Quest paused' : '')}</span>
+    </div>
+    <p className="game-dialogue" role="status">{dialogue}</p>
+    {result && <section className="run-result" aria-labelledby="result-title">
+      <h2 id="result-title" tabIndex={-1} ref={node => node?.focus()}>
+        {practiceLevel ? 'Practice complete' : (result.victory ? 'Delfrost saved' : 'Quest ended')}
+      </h2>
+      <dl>
+        <div><dt>Road</dt><dd>{result.levelReached} / 5</dd></div>
+        <div><dt>Score</dt><dd>{result.score.toLocaleString()}</dd></div>
+        <div><dt>Active WPM</dt><dd>{result.wpm}</dd></div>
+        <div><dt>Accuracy</dt><dd>{result.accuracy}%</dd></div>
+        <div><dt>Bosses defeated</dt><dd>{result.gameStats.bossesDefeated}</dd></div>
+        {!practiceLevel && <div><dt>Personal best WPM</dt><dd>{personalBest}</dd></div>}
+      </dl>
+    </section>}
+    <div hidden={!!result} className={`game-split-layout layout-${layoutSide}`}>
       {/* Game Canvas Panel (800x600) */}
       <div className="game-canvas-panel">
         <div 
           ref={gameRef} 
           id="game-container"
           className="game-canvas"
-          style={{
-            width: '800px',
-            height: '600px',
-            border: '2px solid #333333',
-            borderRadius: '12px',
-            boxShadow: '0 0 30px rgba(0, 255, 136, 0.2)',
-            background: '#0a0a0a',
-            overflow: 'hidden' 
-          }}
+          aria-label="TypeSlayer battlefield"
+          onClick={focusInput}
         />
       </div>
 
@@ -170,7 +189,7 @@ const Game = ({ onRestart }) => {
         {/* Console Header & Layout Swap Button */}
         <div className="console-header">
           <div className="console-title">
-            <span className="console-icon">⚔️</span>
+            <span className="console-icon"></span>
             <span>SLAYER CONSOLE</span>
           </div>
           <button 
@@ -187,17 +206,17 @@ const Game = ({ onRestart }) => {
         {bossState.active ? (
           <div className="console-boss-card">
             <div className="boss-alert-header">
-              <span className="boss-flame">🔥</span>
+              <span className="boss-flame"></span>
               <span className="boss-heading">
                 {bossState.retreating ? 'BOSS RETREATING' : 'DARK LORD APPROACHES'}
               </span>
-              <span className="boss-flame">🔥</span>
+              <span className="boss-flame"></span>
             </div>
 
             <div className="boss-instruction">
               {bossState.retreating 
-                ? 'Strike landed! Prepare for the next attack...' 
-                : 'Type the exact sentence below to strike the boss!'}
+                ? 'Prepare for the next sentence.'
+                : `Type the sentence to strike the boss.${practiceLevel ? ' Take your time.' : ''}`}
             </div>
 
             <div className={`boss-sentence-box ${bossError ? 'box-error' : ''} ${bossState.retreating ? 'box-retreating' : ''}`}>
@@ -223,6 +242,7 @@ const Game = ({ onRestart }) => {
             <input
               ref={inputRef}
               type="text"
+              aria-label="Type the boss sentence"
               className="game-typing-input-hidden"
               onKeyDown={handleKeyDown}
               autoFocus
@@ -242,7 +262,7 @@ const Game = ({ onRestart }) => {
             <div className="minions-scroll-rack">
               {activeWords.length === 0 ? (
                 <div className="minions-empty-state">
-                  <span>🛡️ Stone road is clear...</span>
+                  <span> Stone road is clear...</span>
                   <small>Prepare for the next wave!</small>
                 </div>
               ) : (
@@ -259,7 +279,7 @@ const Game = ({ onRestart }) => {
                       style={{ borderLeftColor: item.color || '#00ff88' }}
                     >
                       <div className="minion-row-left">
-                        <span className="minion-icon">{item.isAlly ? '✨' : '👹'}</span>
+                        <span className="minion-icon">{item.isAlly ? '' : ''}</span>
                         <div className="minion-word-text">
                           <span className="matched-chars">{item.word.slice(0, matchLen)}</span>
                           <span className="remaining-chars">{item.word.slice(matchLen)}</span>
@@ -285,6 +305,7 @@ const Game = ({ onRestart }) => {
               <input
                 ref={inputRef}
                 type="text"
+                aria-label="Type an enemy or ally word"
                 className="console-typing-input"
                 value={currentInput}
                 onChange={handleInputChange}
@@ -295,13 +316,13 @@ const Game = ({ onRestart }) => {
                 spellCheck="false"
               />
               <div className="input-instant-hint">
-                ⚡ Auto-slay on word completion — No Enter needed!
+                 Auto-slay on word completion — No Enter needed!
               </div>
             </div>
           </div>
         )}
       </div>
-    </div>
+    </div></div>
   );
 };
 

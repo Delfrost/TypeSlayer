@@ -1,4 +1,3 @@
-import React from 'react';
 import './AuthRequired.css';
 
 const AuthRequired = ({ onShowLogin, onShowRegister }) => {
@@ -46,7 +45,7 @@ const AuthRequired = ({ onShowLogin, onShowRegister }) => {
         </div>
 
         <div className="auth-note">
-          <p>It's completely free and takes less than 30 seconds!</p>
+          <p>It&apos;s completely free and takes less than 30 seconds!</p>
         </div>
       </div>
     </div>

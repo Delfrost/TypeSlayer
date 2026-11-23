@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import './Auth.css';
 
@@ -33,8 +33,8 @@ const RegisterForm = ({ onSwitchToLogin, onClose }) => {
       return;
     }
 
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters long');
+    if (formData.password.length < 10) {
+      setError('Password must be at least 10 characters long');
       setLoading(false);
       return;
     }
@@ -102,7 +102,7 @@ const RegisterForm = ({ onSwitchToLogin, onClose }) => {
               required
               disabled={loading}
               placeholder="Create a password"
-              minLength={6}
+              minLength={10}
             />
           </div>
 
@@ -117,7 +117,7 @@ const RegisterForm = ({ onSwitchToLogin, onClose }) => {
               required
               disabled={loading}
               placeholder="Confirm your password"
-              minLength={6}
+              minLength={10}
             />
           </div>
 

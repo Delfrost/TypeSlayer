@@ -137,7 +137,7 @@ export class Enemy extends Phaser.GameObjects.Sprite {
 
     if (this.scene.gameState.timeSlowActive) {
       tween.setTimeScale(0.5);
-      if (this.anims) this.anims.setTimeScale(0.5);
+      this.anims.timeScale = 0.5;
     }
 
     this.setData('tween', tween);

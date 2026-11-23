@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import './Leaderboard.css';
 
@@ -8,50 +8,23 @@ const Leaderboard = ({ onClose }) => {
   const [leaderboardData, setLeaderboardData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    fetchLeaderboard();
-  }, [activeTab, timeframe]);
-
-  const fetchLeaderboard = async () => {
+    const controller = new AbortController();
+    const params = { timeframe: activeTab === 'levels' ? 'all' : timeframe, limit: 10 };
     setLoading(true);
     setError('');
-    
-    try {
-      let endpoint = '';
-      let params = {};
-      
-      switch (activeTab) {
-        case 'scores':
-          endpoint = '/leaderboard/top-scores';
-          params = { timeframe, limit: 10 };
-          break;
-        case 'wpm':
-          endpoint = '/leaderboard/top-wpm';
-          params = { timeframe, limit: 10 };
-          break;
-        case 'levels':
-          endpoint = '/leaderboard/top-levels';
-          params = { limit: 10 };
-          break;
-        default:
-          endpoint = '/leaderboard/top-scores';
-          params = { timeframe, limit: 10 };
-      }
-      
-      const response = await axios.get(endpoint, { params });
-      setLeaderboardData(response.data.leaderboard);
-    } catch (err) {
-      setError('Failed to load leaderboard data');
-      console.error('Leaderboard fetch error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    axios.get('/leaderboard/top-' + activeTab, { params, signal: controller.signal })
+      .then(({ data }) => setLeaderboardData(data.leaderboard))
+      .catch(() => { if (!controller.signal.aborted) setError('Failed to load rankings'); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [activeTab, timeframe, retry]);
 
   const tabs = [
-    { id: 'scores', label: 'Top Scores', icon: '🏆' },
-    { id: 'wpm', label: 'Fastest WPM', icon: '⚡' },
+    { id: 'scores', label: 'Top Scores', icon: '' },
+    { id: 'wpm', label: 'Fastest WPM', icon: '' },
     { id: 'levels', label: 'Highest Levels', icon: '⭐' }
   ];
 
@@ -64,9 +37,9 @@ const Leaderboard = ({ onClose }) => {
 
   const getRankIcon = (rank) => {
     switch (rank) {
-      case 1: return '🥇';
-      case 2: return '🥈';
-      case 3: return '🥉';
+      case 1: return '1';
+      case 2: return '2';
+      case 3: return '3';
       default: return `#${rank}`;
     }
   };
@@ -103,8 +76,8 @@ const Leaderboard = ({ onClose }) => {
         <button className="close-btn" onClick={onClose}>×</button>
         
         <div className="leaderboard-header">
-          <h2 className="leaderboard-title">⚔️ Hall of Champions</h2>
-          <p className="leaderboard-subtitle">The greatest TypeSlayer warriors</p>
+          <h2 className="leaderboard-title"> Hall of Champions</h2>
+          <p className="leaderboard-subtitle">Server-timed ranked road trials</p>
         </div>
 
         <div className="leaderboard-tabs">
@@ -143,7 +116,7 @@ const Leaderboard = ({ onClose }) => {
           ) : error ? (
             <div className="error-state">
               <p>{error}</p>
-              <button onClick={fetchLeaderboard} className="retry-btn">
+              <button onClick={() => setRetry(retry + 1)} className="retry-btn">
                 Try Again
               </button>
             </div>

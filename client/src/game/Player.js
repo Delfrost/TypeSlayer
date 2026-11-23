@@ -1,5 +1,14 @@
 import Phaser from "phaser";
 
+export const BOW_FIRST_FRAME = 288;
+export const BOW_RELEASE_FRAME = 297;
+export const BOW_LAST_FRAME = 300;
+export const BOW_FRAME_RATE = 38;
+export const ATTACK_CONTACT_MS = {
+  bow: (BOW_RELEASE_FRAME - BOW_FIRST_FRAME) * 1000 / BOW_FRAME_RATE,
+  slash: 100
+};
+
 export class Player extends Phaser.GameObjects.Sprite {
   constructor(scene, x, y) {
     super(scene, x, y, 'player-sword');

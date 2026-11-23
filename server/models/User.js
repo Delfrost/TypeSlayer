@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { emailSchema } = require('../middleware/validation');
 
 const userSchema = new mongoose.Schema({
   username: {
@@ -16,13 +17,23 @@ const userSchema = new mongoose.Schema({
     unique: true,
     trim: true,
     lowercase: true,
-    match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please enter a valid email']
+    validate: {
+      validator: email => !emailSchema.validate(email).error,
+      message: 'Please enter a valid email'
+    }
   },
   password: {
     type: String,
     required: true,
     minlength: 6
   },
+  sessionVersion: { type: Number, default: 0 },
+  resetDigest: { type: String, select: false },
+  resetExpiresAt: { type: Date, select: false },
+  emailVerifiedAt: Date,
+  verifyDigest: { type: String, select: false },
+  verifyExpiresAt: { type: Date, select: false },
+  deletedAt: Date,
   stats: {
     gamesPlayed: {
       type: Number,
@@ -52,6 +63,9 @@ const userSchema = new mongoose.Schema({
 }, {
   timestamps: true
 });
+
+userSchema.index({ resetDigest: 1 }, { sparse: true });
+userSchema.index({ verifyDigest: 1 }, { sparse: true });
 
 userSchema.pre('save', async function(next) {
   if (!this.isModified('password')) return next();

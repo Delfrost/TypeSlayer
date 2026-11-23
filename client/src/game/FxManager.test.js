@@ -16,12 +16,12 @@ describe('FxManager', () => {
       },
       cache: {
         json: {
-          exists: vi.fn((key) => true),
+          exists: vi.fn(() => true),
         },
       },
       anims: {
         createFromAseprite: vi.fn(),
-        exists: vi.fn((key) => true),
+        exists: vi.fn(() => true),
       },
       add: {
         sprite: vi.fn((x, y, key) => {

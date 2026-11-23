@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const gameSessionSchema = new mongoose.Schema({
+  submissionId: { type: String, unique: true, sparse: true },
   user: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
@@ -22,6 +23,8 @@ const gameSessionSchema = new mongoose.Schema({
     required: true,
     min: 0
   },
+  wpmVersion: { type: Number, enum: [1, 2, 3], default: 1 },
+  verification: { type: String, enum: ['server-trial'] },
   accuracy: {
     type: Number,
     required: true,
@@ -40,7 +43,7 @@ const gameSessionSchema = new mongoose.Schema({
   },
   gameMode: {
     type: String,
-    enum: ['normal', 'boss_battle', 'practice'],
+    enum: ['normal', 'boss_battle', 'practice', 'ranked_trial'],
     default: 'normal'
   },
   gameStats: {
@@ -70,5 +73,6 @@ gameSessionSchema.index({ score: -1 });
 gameSessionSchema.index({ wpm: -1 });
 gameSessionSchema.index({ levelReached: -1 });
 gameSessionSchema.index({ createdAt: -1 });
+gameSessionSchema.index({ verification: 1, createdAt: -1 });
 
 module.exports = mongoose.model('GameSession', gameSessionSchema);
