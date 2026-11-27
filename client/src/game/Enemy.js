@@ -127,12 +127,7 @@ export class Enemy extends Phaser.GameObjects.Sprite {
         this.wordText.setPosition(position.x, position.y - 40);
         this.updateWordReveal(t);
       },
-      onComplete: () => {
-        onCompleteCallback(this);
-        if (this.active) {
-          this.destroy();
-        }
-      }
+      onComplete: () => onCompleteCallback(this)
     });
 
     if (this.scene.gameState.timeSlowActive) {

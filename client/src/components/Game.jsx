@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { initializeGame, destroyGame } from "../game/main.js";
 import { useAuth } from "../context/AuthContext";
 import { combatAudio } from "../game/CombatAudio";
+import { campaignStory, campaignEnding } from '../game/campaignStory';
 
 const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatus }) => {
   const gameRef = useRef(null);
@@ -19,7 +20,7 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
 
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState(null);
-  const [dialogue, setDialogue] = useState('');
+  const [story, setStory] = useState(() => practiceLevel ? '' : campaignStory[0].arrival);
   const [activeWords, setActiveWords] = useState([]);
   const [bossState, setBossState] = useState({ active: false, sentence: '', typedCount: 0, retreating: false });
   const [bossError, setBossError] = useState(false);
@@ -68,7 +69,7 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
             setCurrentInput('');
           }
         },
-        onDialogue: setDialogue
+        onStoryUpdate: setStory
       });
 
       initializeGame(gameRef.current, (data, victory) => {
@@ -158,11 +159,12 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
       <button type="button" onClick={onHome}>Home</button>
       <span role="status" className="save-status">{result && !practiceLevel ? saveStatus : (paused && !result ? 'Quest paused' : '')}</span>
     </div>
-    <p className="game-dialogue" role="status">{dialogue}</p>
+    {!result && story && <p className="campaign-story" role="status">{story}</p>}
     {result && <section className="run-result" aria-labelledby="result-title">
       <h2 id="result-title" tabIndex={-1} ref={node => node?.focus()}>
         {practiceLevel ? 'Practice complete' : (result.victory ? 'Delfrost saved' : 'Quest ended')}
       </h2>
+      {!practiceLevel && <p>{result.victory ? campaignEnding.victory : campaignEnding.defeat}</p>}
       <dl>
         <div><dt>Road</dt><dd>{result.levelReached} / 5</dd></div>
         <div><dt>Score</dt><dd>{result.score.toLocaleString()}</dd></div>

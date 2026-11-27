@@ -38,7 +38,7 @@ test('production browser starts the campaign with a keyboard and displays a fitt
   const lesson = page.getByRole('textbox', { name: 'Type the text above' });
   await lesson.pressSequentially('thorn');
   await lesson.pressSequentially('shield');
-  await lesson.pressSequentially('Guard the road.');
+  await lesson.pressSequentially('Guard the road');
   await expect(page.getByRole('heading', { name: 'Tutorial complete' })).toBeVisible();
   await page.getByRole('button', { name: 'Close dialog' }).press('Enter');
 
@@ -80,6 +80,20 @@ test('save retry survives a reload and an expired session', async ({ page }) => 
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel('Password').fill(account.password);
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await expect(page.getByRole('button', { name: account.username })).toBeVisible();
+  const queued = await page.evaluate(() => JSON.parse(localStorage.getItem(
+    Object.keys(localStorage).find(key => key.startsWith('typeslayer.pending.'))
+  )));
+  const wrongAccount = { 'X-Run-Owner': '000000000000000000000000' };
+  const rejected = await page.request.post('/api/games/session', { headers: wrongAccount, data: queued.result });
+  expect(rejected.status()).toBe(409);
+  expect((await rejected.json()).code).toBe('ACCOUNT_CHANGED');
+  expect((await page.request.get('/api/games/history', { headers: wrongAccount })).status()).toBe(409);
+
+  await page.route('**/api/games/session', route => route.abort());
+  await page.getByRole('button', { name: 'Retry save' }).click();
+  await expect(page.getByText('The result is queued. Retry when your connection returns.')).toBeVisible();
+  await page.unroute('**/api/games/session');
   await page.getByRole('button', { name: 'Retry save' }).click();
 
   await expect.poll(async () => {
@@ -87,6 +101,9 @@ test('save retry survives a reload and an expired session', async ({ page }) => 
     return (await history.json()).games?.map(game => game.wpmVersion);
   }).toEqual([2]);
   await expect(page.getByRole('button', { name: 'Retry save' })).toHaveCount(0);
+  const replay = await page.request.post('/api/games/session', { headers: { 'X-Run-Owner': queued.owner }, data: queued.result });
+  expect(replay.ok()).toBe(true);
+  expect((await (await page.request.get('/api/games/history')).json()).games).toHaveLength(1);
 });
 
 test('only server-timed trial results enter the rankings', async ({ page }) => {
@@ -135,8 +152,8 @@ test('only server-timed trial results enter the rankings', async ({ page }) => {
   expect((await boardAfterDeletion.json()).leaderboard.some(row => row.username === username)).toBe(false);
 });
 
-test('the full campaign, attack effects, and voiced clips work with production headers', async ({ page }) => {
-  test.setTimeout(245000);
+test('the full campaign tells the story through all five roads and the ending', async ({ page }) => {
+  test.setTimeout(280000);
   const errors = [];
   const rejectedAssets = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -145,11 +162,9 @@ test('the full campaign, attack effects, and voiced clips work with production h
       rejectedAssets.push(request.url());
     }
   });
-  const voices = new Set();
-  page.on('response', response => {
-    if (response.ok() && response.url().includes('/assets/voice/')) {
-      voices.add(response.url().split('/').at(-1));
-    }
+  const voiceRequests = [];
+  page.on('request', request => {
+    if (request.url().includes('/assets/voice/')) voiceRequests.push(request.url());
   });
   await page.addInitScript(() => {
     window.campaignHud = {};
@@ -167,26 +182,37 @@ test('the full campaign, attack effects, and voiced clips work with production h
   });
   await page.goto('/');
   await page.getByRole('button', { name: /Enter the forest/ }).press('Enter');
+  await expect(page.locator('.campaign-story')).toContainText('the village bell went silent');
   const normal = page.getByRole('textbox', { name: 'Type an enemy or ally word' });
   const boss = page.getByRole('textbox', { name: 'Type the boss sentence' });
   const result = page.locator('.run-result');
-  const endsAt = Date.now() + 225000;
+  const endsAt = Date.now() + 260000;
   let bossHits = 0;
+  let finalCounterattack = false;
+  const bossesInStory = new Set();
   let road;
 
   while (Date.now() < endsAt && !await result.isVisible()) {
     expect(errors).toEqual([]);
-    const { word, line, retreating, hud } = await page.evaluate(() => ({
+    const { word, line, retreating, hud, story } = await page.evaluate(() => ({
       word: document.querySelector('.minion-word-text')?.textContent,
       line: document.querySelector('.boss-char-remaining')?.textContent,
       retreating: Boolean(document.querySelector('.box-retreating')),
-      hud: window.campaignHud
+      hud: window.campaignHud,
+      story: document.querySelector('.campaign-story')?.textContent
     }));
     if (hud.Road !== road) {
       road = hud.Road;
       console.log('Campaign reached road', road);
     }
     if (line && !retreating) {
+      expect(line.endsWith('.')).toBe(false);
+      if (story) bossesInStory.add(story);
+      if (road === 5 && !finalCounterattack) {
+        await expect(page.locator('.box-retreating')).toBeVisible({ timeout: 26000 });
+        finalCounterattack = true;
+        continue;
+      }
       await boss.focus();
       await page.keyboard.type(line, { delay: 42 });
       bossHits++;
@@ -200,18 +226,28 @@ test('the full campaign, attack effects, and voiced clips work with production h
 
   const hud = await page.evaluate(() => window.campaignHud);
   await expect(page.getByRole('heading', { name: 'Delfrost saved' }), JSON.stringify({ hud, bossHits, errors })).toBeVisible();
-  expect(bossHits).toBe(16);
+  expect(bossHits).toBe(18);
+  expect(finalCounterattack).toBe(true);
+  expect(bossesInStory.size).toBe(5);
+  await expect(result).toContainText('The bell rings once for every name in the ledger.');
+  expect(voiceRequests).toEqual([]);
   expect(errors).toEqual([]);
   expect(rejectedAssets).toEqual([]);
-  for (const index of [1, 2, 3, 4, 5]) expect(voices.has(`boss-${index}.mp3`)).toBe(true);
 });
 
 test('untimed boss practice and the audio controls work', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.previewNotes = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      window.previewNotes++;
+      return start.apply(this, args);
+    };
+  });
   await page.goto('/');
   await page.getByRole('button', { name: 'Audio and effects' }).click();
-  const audio = page.waitForResponse(response => response.url().endsWith('/assets/voice/preview.mp3') && response.ok());
   await page.getByRole('button', { name: 'Preview audio' }).click();
-  await audio;
+  await expect.poll(() => page.evaluate(() => window.previewNotes)).toBeGreaterThan(0);
   await page.getByRole('checkbox', { name: 'Reduce combat effects' }).check();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('typeslayer.audio')).reducedEffects)).toBe(true);
   await page.getByRole('button', { name: 'Close dialog' }).click();
@@ -220,6 +256,7 @@ test('untimed boss practice and the audio controls work', async ({ page }) => {
   const prompt = page.locator('.boss-char-remaining');
   await expect(prompt).not.toBeEmpty({ timeout: 15000 });
   const text = await prompt.textContent();
+  expect(text.endsWith('.')).toBe(false);
   await page.waitForTimeout(24000);
   await expect(prompt).toHaveText(text);
   await expect(page.getByRole('heading', { name: 'Quest ended' })).toHaveCount(0);

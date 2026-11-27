@@ -2,23 +2,46 @@
   "easy": [
     "sun", "orb", "sky", "gem", "key", "axe", "bow", "cup", "jar", "map",
     "star", "moon", "fire", "ice", "wind", "bolt", "heal", "ward", "mana", "cast",
-    "gold", "iron", "mithril", "sword", "shield", "helm", "boot", "ring", "cape"
+    "gold", "iron", "mithril", "sword", "mail", "helm", "boot", "ring", "cape",
+    "ash", "oak", "elm", "fir", "dew", "fog", "bog", "fen", "mud", "tar", "flint", "reed",
+    "fern", "moss", "vine", "leaf", "bark", "root", "seed", "shale", "moth", "crow", "rook", "fawn",
+    "fang", "claw", "pelt", "bone", "hide", "toad", "gnat", "dusk", "dawn", "mist", "gale", "snow",
+    "salt", "coal", "soot", "torch", "spear", "blade", "rope", "lock", "door", "gate", "arch", "bell"
   ],
   "medium": [
     "magic", "power", "quest", "light", "dark", "ghost", "demon", "angel", "curse",
     "bless", "spirit", "valor", "grace", "wrath", "spell", "charm", "scroll", "tome",
-    "potion", "elixir", "forest", "castle", "cavern", "dragon", "grimoire", "relic"
+    "potion", "elixir", "forest", "castle", "cavern", "dragon", "grimoire", "relic",
+    "lantern", "briar", "thicket", "beacon", "quiver", "fletch", "dagger", "rapier", "sling", "satchel",
+    "buckle", "mantle", "tabard", "tunic", "gauntlet", "sentry", "patrol", "scout", "squire", "warden",
+    "ravine", "meadow", "grove", "hollow", "ridge", "marsh", "brook", "rapids", "fallow", "burrow",
+    "badger", "falcon", "raven", "viper", "adder", "ferret", "hounds", "beetle", "wasp", "hornet",
+    "tallow", "cinder", "embers", "smoke", "spark", "mortar", "cobble", "flagon", "copper", "pewter"
   ],
   "hard": [
     "sorcery", "enchant", "wizard", "warlock", "paladin", "cleric", "prophet",
     "destiny", "fortune", "victory", "defeat", "legend", "mythic", "ancient",
     "sacred", "divine", "inferno", "blizzard", "tempest", "radiance", "barrier",
-    "sanctuary", "mysticism", "eternity", "infinity", "oblivion", "celestial"
+    "sanctuary", "mysticism", "eternity", "infinity", "oblivion", "celestial",
+    "battlement", "gatehouse", "drawbridge", "stronghold", "watchtower", "barricade", "citadel", "bastion",
+    "halberd", "crossbow", "scabbard", "longsword", "smithing", "tempered", "forgemaster", "armorer",
+    "rampart", "portcullis", "catapult", "garrison", "vanguard", "standard", "heraldry", "regiment",
+    "wayfarer", "pilgrimage", "frostbite", "whirlwind", "downpour", "sandstorm", "monsoon", "quagmire",
+    "spectral", "revenant", "phantom", "banshee", "wraithlike", "shapeshift", "ensorcel", "conjurer",
+    "moonstone", "blackthorn", "hemlock", "mandrake", "nightshade", "sundering", "banishment", "harbinger"
   ],
   "expert": [
     "pyroblast", "thunderbolt", "spellbound", "cataclysm", "apocalypse",
     "annihilation", "transcend", "omnipotence", "metamorphosis", "necromancer",
     "archangel", "behemoth", "leviathan", "phenomenon", "equilibrium",
-    "phantasmagoria", "quintessence", "serendipity", "incantation", "excalibur"
+    "phantasmagoria", "quintessence", "serendipity", "incantation", "excalibur",
+    "antediluvian", "constellation", "transmutation", "disintegration", "thunderstruck", "hallucination",
+    "interdimensional", "indestructible", "inexhaustible", "incomprehensible", "imperceptible", "irreversible",
+    "supernatural", "otherworldly", "countermeasure", "counterattack", "counterbalance", "impenetrable",
+    "fortification", "reinforcement", "reconnaissance", "insurrection", "expeditionary", "circumvention",
+    "electromancy", "chronomancer", "pyromancer", "resurrection", "transfiguration", "enchantment",
+    "labyrinthine", "chiaroscuro", "concatenation", "conflagration", "efflorescence", "evanescence",
+    "magnanimous", "disenchantment", "rhododendron", "kaleidoscopic", "consternation", "trepidation",
+    "catastrophic", "consecration", "malevolence", "benevolence", "excommunication", "interregnum"
   ]
 }

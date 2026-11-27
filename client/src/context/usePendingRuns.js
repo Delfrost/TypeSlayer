@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import { MAX_CAMPAIGN_WPM } from '../game/TypingSpeed';
 
 const storagePrefix = 'typeslayer.pending.';
 
@@ -44,14 +45,16 @@ export function usePendingRuns({ user, invalidate, updateUserStats }, requestSig
     setSaving(true);
     setStatus('Saving result…');
     try {
-      const { data } = await axios.post('/games/session', entry.result);
+      const result = { ...entry.result, wpm: Math.min(entry.result.wpm, MAX_CAMPAIGN_WPM) };
+      const { data } = await axios.post('/games/session', result, { headers: { 'X-Run-Owner': entry.owner } });
       if (!data.success) throw new Error('Save did not complete');
       try { localStorage.removeItem(key); } catch { /* Idempotent server saves handle a later retry. */ }
       setEntries(previous => previous.filter(item => item.result.submissionId !== entry.result.submissionId));
       if (currentOwner.current === entry.owner) updateUserStats(data.updatedStats);
       setStatus('Result saved');
     } catch (error) {
-      if (error.response?.status === 401 && currentOwner.current === entry.owner) {
+      const needsSignIn = error.response?.status === 401 || error.response?.data?.code === 'ACCOUNT_CHANGED';
+      if (needsSignIn && currentOwner.current === entry.owner) {
         setStatus('Sign in again to save your result.');
         invalidate();
         requestSignIn();
@@ -64,16 +67,17 @@ export function usePendingRuns({ user, invalidate, updateUserStats }, requestSig
     }
   }
 
-  function save(result) {
-    if (!owner) {
+  function save(result, runOwner) {
+    if (!runOwner) {
       setStatus('Guest result. Sign in before your next run to keep it in your account.');
       return;
     }
-    const entry = { owner, result, createdAt: Date.now() };
+    const entry = { owner: runOwner, result, createdAt: Date.now() };
     try { localStorage.setItem(storagePrefix + result.submissionId, JSON.stringify(entry)); }
     catch { /* This App instance keeps queued results while the tab is open. */ }
     setEntries(previous => [...previous, entry]);
-    void send(entry);
+    if (runOwner === currentOwner.current) void send(entry);
+    else setStatus('Sign in to the account that started this run to save it.');
   }
 
   const pending = entries.filter(entry => entry.owner === owner);

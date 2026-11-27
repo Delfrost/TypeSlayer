@@ -1,10 +1,7 @@
-import { voiceLines } from './voiceLines.js';
-
 export const defaultAudioPreferences = {
   muted: false,
   music: 0.35,
   effects: 0.65,
-  voices: 0.7,
   reducedEffects: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 };
 
@@ -23,47 +20,21 @@ const cues = {
 };
 
 const musicPhrases = [[45, 52, 55, 59, 60, 59, 55, 52], [41, 48, 52, 57, 55, 52, 50, 48]];
-const voiceStyles = {
-  guide: { rate: 0.92, pitch: 0.92 },
-  ally: { rate: 1.04, pitch: 1.24 },
-  boss: { rate: 0.8, pitch: 0.62 }
-};
-
-function voiceAsset(id) {
-  return '/assets/voice/' + id + '.mp3';
-}
-
 class CombatAudio {
   preferences = defaultAudioPreferences;
   playing = false;
   paused = false;
   phrase = 0;
-  voiceGeneration = 0;
-  voiceBuffers = new Map();
 
   async unlock() {
     const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!Context) {
-      if (!this.voicePlayer && globalThis.Audio && !this.preferences.muted && this.preferences.voices) {
-        // Start the reusable player during the input gesture for later dialogue.
-        const player = new Audio(voiceAsset('preview'));
-        this.voicePlayer = player;
-        const generation = this.voiceGeneration;
-        player.muted = true;
-        void player.play().then(() => {
-          if (this.voiceGeneration === generation) player.pause();
-        }).catch(() => {});
-      }
-      return;
-    }
+    if (!Context) return;
     if (!this.context) {
       this.context = new Context();
       this.effects = this.context.createGain();
       this.music = this.context.createGain();
-      this.dialogue = this.context.createGain();
       this.effects.connect(this.context.destination);
       this.music.connect(this.context.destination);
-      this.dialogue.connect(this.context.destination);
       this.noise = this.context.createBuffer(1, this.context.sampleRate / 4, this.context.sampleRate);
       const samples = this.noise.getChannelData(0);
       let state = 4373;
@@ -80,23 +51,19 @@ class CombatAudio {
 
   setPreferences(preferences) {
     this.preferences = preferences;
-    if (preferences.muted || !preferences.voices) this.stopVoice();
     this.applyMix();
   }
 
   setPaused(paused) {
     this.paused = paused;
-    if (paused) this.stopVoice();
     this.applyMix();
   }
 
   applyMix() {
-    const { muted, music, effects, voices } = this.preferences;
-    if (this.voicePlayer) this.voicePlayer.volume = muted ? 0 : voices;
+    const { muted, music, effects } = this.preferences;
     if (!this.context) return;
     this.effects.gain.setTargetAtTime(muted ? 0 : effects, this.context.currentTime, 0.018);
     this.music.gain.setTargetAtTime(muted || this.paused || !this.playing ? 0 : music * 0.3, this.context.currentTime, 0.045);
-    this.dialogue.gain.setTargetAtTime(muted ? 0 : voices, this.context.currentTime, 0.018);
   }
 
   tone(channel, [frequency, endFrequency, offset, length, strength, type = 'sine']) {
@@ -137,75 +104,6 @@ class CombatAudio {
     source.stop(time + length);
   }
 
-  stopVoice() {
-    this.voiceGeneration++;
-    this.voice?.stop();
-    this.voice = null;
-    this.voicePlayer?.pause();
-    globalThis.speechSynthesis?.cancel();
-  }
-
-  speak(id, preview = false) {
-    if (this.preferences.muted || !this.preferences.voices || (this.paused && !preview)) return;
-    this.stopVoice();
-    const generation = this.voiceGeneration;
-    if (!this.context) {
-      this.playRecordedVoice(id, generation);
-      return;
-    }
-    void this.voiceBuffer(id).then(buffer => {
-      if (this.voiceGeneration !== generation) return;
-      const voice = this.context.createBufferSource();
-      voice.buffer = buffer;
-      voice.connect(this.dialogue);
-      voice.onended = () => { if (this.voice === voice) this.voice = null; };
-      voice.start();
-      this.voice = voice;
-    }).catch(() => {
-      if (this.voiceGeneration === generation) this.playRecordedVoice(id, generation);
-    });
-  }
-
-  playRecordedVoice(id, generation) {
-    if (!globalThis.Audio) {
-      this.playDeviceVoice(...voiceLines[id]);
-      return;
-    }
-    const player = this.voicePlayer ??= new Audio();
-    player.muted = false;
-    player.volume = this.preferences.voices;
-    player.src = voiceAsset(id);
-    void player.play().catch(() => {
-      if (this.voiceGeneration === generation) this.playDeviceVoice(...voiceLines[id]);
-    });
-  }
-
-  voiceBuffer(id) {
-    if (!this.voiceBuffers.has(id)) {
-      const load = fetch(voiceAsset(id)).then(response => {
-        if (!response.ok) throw new Error('Voice clip unavailable');
-        return response.arrayBuffer();
-      }).then(bytes => this.context.decodeAudioData(bytes)).catch(error => {
-        this.voiceBuffers.delete(id);
-        throw error;
-      });
-      this.voiceBuffers.set(id, load);
-    }
-    return this.voiceBuffers.get(id);
-  }
-
-  playDeviceVoice(role, line) {
-    const synth = globalThis.speechSynthesis;
-    if (!synth || !globalThis.SpeechSynthesisUtterance) return;
-    const utterance = new SpeechSynthesisUtterance(line);
-    const voices = synth.getVoices().filter(voice => voice.localService && voice.lang.startsWith('en'));
-    utterance.voice = voices[role === 'ally' ? 1 : 0] || voices[0] || null;
-    utterance.lang = utterance.voice?.lang || 'en-US';
-    Object.assign(utterance, voiceStyles[role], { volume: this.preferences.voices });
-    synth.cancel();
-    synth.speak(utterance);
-  }
-
   startMusic() {
     if (this.playing) return;
     this.playing = true;
@@ -228,7 +126,6 @@ class CombatAudio {
     this.playing = false;
     clearInterval(this.musicTimer);
     this.applyMix();
-    this.stopVoice();
   }
 }
 

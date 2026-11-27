@@ -8,7 +8,15 @@ const { validateGameSession } = require('../middleware/validation');
 const { gameSessionLimiter } = require('../middleware/rateLimiter');
 const router = express.Router();
 
-router.post('/session', protect, gameSessionLimiter, validateGameSession, async (req, res) => {
+function checkRunOwner(req, res, next) {
+  const owner = req.get('X-Run-Owner');
+  if (owner && owner !== req.user.id) {
+    return res.status(409).json({ code: 'ACCOUNT_CHANGED', error: 'The signed-in account changed' });
+  }
+  return next();
+}
+
+router.post('/session', protect, checkRunOwner, gameSessionLimiter, validateGameSession, async (req, res) => {
   try {
     const existing = await GameSession.findOne({ submissionId: req.body.submissionId });
     if (existing) {
@@ -40,7 +48,7 @@ router.post('/session', protect, gameSessionLimiter, validateGameSession, async 
   }
 });
 
-router.get('/history', protect, async (req, res) => {
+router.get('/history', protect, checkRunOwner, async (req, res) => {
   try {
     const page = Math.max(1, parseInt(req.query.page) || 1);
     const limit = Math.max(1, Math.min(100, parseInt(req.query.limit) || 20));

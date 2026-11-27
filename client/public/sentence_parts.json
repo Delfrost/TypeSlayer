@@ -1,39 +1,16 @@
 {
-  "templates": {
-    "beginner": [
-      ["{verb}", "{noun}"],
-      ["use", "{noun}"],
-      ["{verb}", "the", "{noun}"],
-      ["cast", "{noun}"]
-    ],
-    "simple": [
-      ["The", "{noun}", "{verb}", "you"],
-      ["My", "{noun}", "{verb}", "your", "{noun}"],
-      ["I", "{verb}", "the", "{adjective}", "{noun}"]
-    ],
-    "medium": [
-      ["{adjective}", "{noun}", "{verb}", "the", "{noun}", "of", "{noun}"],
-      ["Behold", "the", "{adjective}", "{noun}", "of", "{adjective}", "power"],
-      ["Your", "{noun}", "will", "{verb}", "before", "my", "{adjective}", "{noun}"]
-    ],
-    "epic": [
-      ["I", "shall", "{verb}", "the", "{adjective}", "{noun}", "from", "the", "{noun}", "of", "{noun}"],
-      ["The", "very", "{noun}", "of", "{noun}", "shall", "{verb}", "by", "my", "{adjective}", "will"],
-      ["From", "the", "{adjective}", "{noun}", "I", "{verb}", "{adjective}", "destruction"]
-    ]
-  },
-  "words": {
-    "noun": [
-      "shadows", "souls", "stars", "chaos", "realms", "magic", "darkness", "flames",
-      "abyss", "void", "storm", "fury", "secrets", "throne", "crown", "power"
-    ],
-    "adjective": [
-      "ancient", "forgotten", "burning", "cryptic", "ethereal", "corrupted",
-      "supreme", "unholy", "eternal", "crimson", "forbidden", "cosmic"
-    ],
-    "verb": [
-      "whisper", "command", "consume", "shatter", "unleash", "summon", "devour",
-      "erase", "control", "destroy", "bend", "forge", "master"
-    ]
-  }
+  "campaign": [
+    ["The wood remembers", "Keep off the road", "The frost will bite", "My roots run deep", "The crows have come", "I hear your steps", "The briars close in", "The sun will set"],
+    ["The marsh will swallow your lantern", "I can hear the reeds whisper", "The fog will hide every footprint", "Iron sinks faster than bone", "The river runs cold tonight", "Your torch will sputter in the rain", "The dead walk under the water", "Listen for the bell beneath the mud"],
+    ["The iron gate has rusted shut", "My watch has lasted a hundred winters", "The archers never left their posts", "The stones still bear the old king's seal", "Every loose stone hides a broken oath", "The gatehouse is colder than the grave", "The sentry's lantern has burned out", "Each tower casts a crooked shadow"],
+    ["Beneath the shattered archway, the royal guard still waits", "The crown cracked at midnight, and every bell rang backward", "Your shield will splinter before the last ember fades", "The oaths I buried in this courtyard never stayed silent", "An unquiet sovereign still haunts these forsaken halls", "The executioner's lantern flickers above the empty throne", "Count the broken banners before you challenge my claim", "I will drag your name through the ashes of this fortress"],
+    ["When the last constellation falls, the abyss will answer in thunder", "The cataclysm shattered the watchtower, yet its shadow still stands", "Your incantation cannot unmake the darkness beneath this battlefield", "Every oath you ever swore will turn to cinders at my command", "Even the necromancer trembles when the earth begins to breathe", "A thousand restless phantoms gather where the final lantern dies", "The labyrinth remembers every traveler who mistook silence for safety", "I will extinguish the horizon, then rebuild it out of bone"]
+  ],
+  "practice": [
+    ["Hold your ground", "Watch the trail", "Bind the wound", "Light the path", "Climb the hill", "Check the map", "Set down the pack", "Trust your aim"],
+    ["Carry a spare lantern through the bog", "Follow the near bank past the mill", "Hang your cloak beside the fireplace", "The bridge creaks under heavy boots", "Pack dry tinder for the way back", "Leave the supplies at the cabin", "Take the narrow track by the pond", "Rest until the rain has passed"],
+    ["A traveler left a note near the well", "Turn the key until the latch clicks", "Repair the cracked wheel before dusk", "Ring once when the next patrol returns", "The upper stair leads to the roof", "Bring fresh water to the stable", "Store the iron tools beneath the bench", "Mark the safe path with white chalk"],
+    ["Before the storm breaks, secure the shutters on the western wall", "The quartermaster kept a careful record of every missing crate", "If the signal fire goes dark, carry the message on horseback", "Somewhere beyond the orchard, an abandoned windmill creaks", "The craftsman carved a small griffin into the wooden mantel", "Before the caravan departs, inspect every buckle and strap", "A sudden gust scattered the apprentice's notes across the floor", "One uneven cobblestone sent the loaded cart into a ditch"],
+    ["The astronomer catalogued unusual eclipses from the top of the observatory", "A meticulous archivist restored the manuscript despite extensive water damage", "The expedition reached the unfamiliar coastline shortly before sunrise", "Several witnesses described the phenomenon with remarkable precision", "Beyond the crystalline passage, the navigator recalibrated her compass", "An intricate mechanism lowered the drawbridge into perfect alignment", "The surviving inscription mentions an agreement between distant provinces", "An unexpected disturbance rippled through the reservoir after midnight"]
+  ]
 }

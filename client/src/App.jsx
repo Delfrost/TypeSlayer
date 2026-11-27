@@ -28,6 +28,7 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [practiceLevel, setPracticeLevel] = useState(null);
   const [run, setRun] = useState(0);
+  const [runOwner, setRunOwner] = useState(null);
   const [resumeRanked, setResumeRanked] = useState(false);
   const [accountToken, setAccountToken] = useState(null);
   const [modal, setModal] = useState(null);
@@ -62,6 +63,7 @@ export default function App() {
 
   const startGame = (level = null) => {
     void combatAudio.unlock();
+    setRunOwner(user?.id ?? null);
     setPracticeLevel(level);
     setPlaying(true);
     setModal(null);
@@ -90,7 +92,7 @@ export default function App() {
     const controller = new AbortController();
     setHistory([]);
     setMessage('Loading your adventures…');
-    axios.get('/games/history', { signal: controller.signal })
+    axios.get('/games/history', { signal: controller.signal, headers: { 'X-Run-Owner': accountId } })
       .then(({ data }) => { setHistory(data.games); setMessage(''); })
       .catch(() => { if (!controller.signal.aborted) setMessage('History is unavailable. Close this panel and try again.'); });
     return () => controller.abort();
@@ -124,12 +126,12 @@ export default function App() {
         <h1 className="play-title">{practiceLevel ? `Road ${practiceLevel} boss practice` : 'The defense of Delfrost'}</h1>
         {practiceLevel && <p className="play-note">Untimed practice. Complete the sentences to defeat the boss.</p>}
         <GameLoadBoundary key={run}>
-          <Suspense fallback={<p role="status">Preparing the forest…</p>}><Game practiceLevel={practiceLevel} onComplete={runSaves.save}
-            saveStatus={runSaves.pending.length ? '' : runSaves.status} onRestart={() => setRun(run + 1)} onHome={() => setPlaying(false)} blocked={!!modal} /></Suspense>
+          <Suspense fallback={<p role="status">Preparing the forest…</p>}><Game practiceLevel={practiceLevel} onComplete={result => runSaves.save(result, runOwner)}
+            saveStatus={runSaves.pending.length ? '' : runSaves.status} onRestart={() => { startGame(practiceLevel); setRun(run + 1); }} onHome={() => setPlaying(false)} blocked={!!modal} /></Suspense>
         </GameLoadBoundary>
       </section> : <>
         <section className="quest-hero">
-          <div className="hero-copy"><span className="eyebrow">A keyboard adventure</span><h1>Hold the road.<br />One word at a time.</h1><p>The dark has reached Delfrost. Type to strike approaching enemies, aid wandering allies, and face the lord at the end of each road.</p><div className="hero-actions"><button className="primary" onClick={() => startGame()}>Enter the forest <span aria-hidden="true">→</span></button><button onClick={() => { void combatAudio.unlock(); setModal('tutorial'); }}>Quick tutorial</button><button onClick={() => setModal('practice')}>Practice a boss</button></div><p className="hero-note">Play freely. Sign in to keep your results.<br />Physical keyboard recommended.</p></div>
+          <div className="hero-copy"><span className="eyebrow">A keyboard adventure</span><h1>Hold the road.<br />One word at a time.</h1><p>Delfrost’s bell has gone silent, and the dead have taken the roads. Follow a ferryman’s lead, recover the stolen names, and find out who bound them to the bell.</p><div className="hero-actions"><button className="primary" onClick={() => startGame()}>Enter the forest <span aria-hidden="true">→</span></button><button onClick={() => { void combatAudio.unlock(); setModal('tutorial'); }}>Quick tutorial</button><button onClick={() => setModal('practice')}>Practice a boss</button></div><p className="hero-note">Play freely. Sign in to keep your results.<br />Physical keyboard recommended.</p></div>
           <div className="forest-window" role="img" aria-label="The forest road through Delfrost"><div className="scene-caption"><span>01 / The forest road</span><span>Five roads. Five lords.</span></div></div>
         </section>
         <section className="field-notes" aria-label="How the quest works"><article><span>01</span><h2>Words become strikes</h2><p>Type an approaching enemy’s word. The final letter lands the blow. No Enter required.</p></article><article><span>02</span><h2>Choose your allies</h2><p>Complete an ally’s word for a shield, more time, or another chance to survive.</p></article><article><span>03</span><h2>Face the sentence</h2><p>Clear the road to summon its lord. Type the sentence to break through its defenses.</p></article></section>

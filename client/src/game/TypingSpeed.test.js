@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { TypingSpeed } from './TypingSpeed.js';
 
 describe('typing speed', () => {
+  it('keeps unusually fast input within the server’s campaign save range', () => {
+    const speed = new TypingSpeed();
+    for (let i = 0; i < 60; i++) speed.record(1, i * 10);
+    expect(speed.wpm).toBe(400);
+  });
+
   it('holds its pace through idle gaps and measures again once typing resumes', () => {
     const speed = new TypingSpeed();
     speed.record(1, 0);
