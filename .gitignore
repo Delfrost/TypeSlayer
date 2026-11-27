@@ -70,5 +70,6 @@ client/playwright-report/
 *.sw?
 
 # Local project data
+/pixelfx/
 records/
 sheets/
