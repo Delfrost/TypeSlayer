@@ -233,6 +233,8 @@ test('the full campaign tells the story through all five roads and the ending', 
   expect(voiceRequests).toEqual([]);
   expect(errors).toEqual([]);
   expect(rejectedAssets).toEqual([]);
+  await page.getByRole('button', { name: 'Continue to the Foundry' }).click();
+  await expect(page.getByRole('heading', { name: 'The second bell' })).toBeVisible();
 });
 
 test('untimed boss practice and the audio controls work', async ({ page }) => {

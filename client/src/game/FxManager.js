@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import { combatAudio } from './CombatAudio.js';
 
+const baseEffects = ['sword-slash', 'hit-spark', 'poof', 'crit-hit', 'plasma-explosion', 'combo-counter', 'collect-burst'];
+const foundryEffects = ['frost-nova', 'ice-spikes', 'ice-shatter', 'snowflake-burst', 'zap-hit', 'thunderclap', 'lightning-strike'];
+
 /**
  * Manages PixelFX animations and visual effects in TypeSlayer.
  * Loads lightweight Aseprite-format sprite sheets and controls playback,
@@ -19,39 +22,28 @@ export class FxManager {
    * Preload all PixelFX sprite sheets and metadata.
    * @param {Phaser.Scene} scene
    */
-  static preload(scene) {
-    console.log('✨ Preloading PixelFX assets...');
-    scene.load.aseprite('sword-slash', '/assets/fx/sword-slash.png', '/assets/fx/sword-slash.json');
-    scene.load.aseprite('hit-spark', '/assets/fx/hit-spark.png', '/assets/fx/hit-spark.json');
-    scene.load.aseprite('poof', '/assets/fx/poof.png', '/assets/fx/poof.json');
-    scene.load.aseprite('crit-hit', '/assets/fx/crit-hit.png', '/assets/fx/crit-hit.json');
-    scene.load.aseprite('plasma-explosion', '/assets/fx/plasma-explosion.png', '/assets/fx/plasma-explosion.json');
-    scene.load.aseprite('combo-counter', '/assets/fx/combo-counter.png', '/assets/fx/combo-counter.json');
-    scene.load.aseprite('collect-burst', '/assets/fx/collect-burst.png', '/assets/fx/collect-burst.json');
+  static preload(scene, foundryChapter = false) {
+    const keys = foundryChapter ? [...baseEffects, ...foundryEffects] : baseEffects;
+    for (const key of keys) {
+      scene.load.aseprite(key, `/assets/fx/${key}.png`, `/assets/fx/${key}.json`);
+    }
   }
 
   /**
    * Initialize animations from loaded Aseprite files.
    */
   create() {
-    const keys = [
-      'sword-slash',
-      'hit-spark',
-      'poof',
-      'crit-hit',
-      'plasma-explosion',
-      'combo-counter',
-      'collect-burst'
-    ];
+    const keys = this.scene.foundryChapter ? [...baseEffects, ...foundryEffects] : baseEffects;
 
     for (const key of keys) {
-      if (this.scene.cache.json.exists(key)) {
-        try {
-          this.scene.anims.createFromAseprite(key);
-        } catch (err) {
-          console.warn(`Failed to create animation for ${key}:`, err);
-        }
-      }
+      const sheet = this.scene.cache.json.get(key);
+      if (!Array.isArray(sheet?.frames) || !sheet.meta?.pixelfx?.fps) continue;
+      this.scene.anims.create({
+        key,
+        frames: sheet.frames.map(({ filename }) => ({ key, frame: filename })),
+        frameRate: sheet.meta.pixelfx.fps,
+        repeat: 0
+      });
     }
 
     // Clean up all active FX sprites if scene shuts down
@@ -84,8 +76,17 @@ export class FxManager {
       this.activeFx.delete(fx);
       fx.destroy();
     });
+    fx.once(Phaser.GameObjects.Events.DESTROY, () => this.activeFx.delete(fx));
 
     return fx;
+  }
+
+  playElement(key, x, y, { scale = 1, depth = 17 } = {}) {
+    const meta = this.scene.cache.json.get(key)?.meta.pixelfx;
+    if (!meta) return null;
+    const [width, height] = meta.frameSize;
+    const [pivotX, pivotY] = meta.pivot;
+    return this._spawnFx(key, x, y, pivotX / width, pivotY / height, scale, depth);
   }
 
   /**

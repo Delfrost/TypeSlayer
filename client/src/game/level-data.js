@@ -62,5 +62,13 @@ export const levelData = {
         .lineTo(420, 300)
         .lineTo(400, 500)
     ]
+  },
+  6: {
+    background: 'foundry-arena',
+    paths: [
+      new Phaser.Curves.Path(400, -50).lineTo(400, 500),
+      new Phaser.Curves.Path(310, -50).lineTo(330, 230).lineTo(385, 500),
+      new Phaser.Curves.Path(490, -50).lineTo(470, 230).lineTo(415, 500)
+    ]
   }
 };

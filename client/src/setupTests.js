@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 // Mock Phaser for tests
 const MockPhaser = {
   GameObjects: {
+    Events: { DESTROY: 'destroy' },
     Sprite: class {
       constructor(scene, x = 0, y = 0) {
         this.x = x;

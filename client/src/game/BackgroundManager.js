@@ -17,7 +17,11 @@ export class BackgroundManager {
    * This should be called from the scene's preload() method.
    * @param {Phaser.Scene} scene The scene calling the preload function.
    */
-  static preload(scene) {
+  static preload(scene, foundryChapter = false) {
+    if (foundryChapter) {
+      scene.load.image('foundry-arena', '/assets/foundry/arena.webp');
+      return;
+    }
     console.log('🖼️ Preloading backgrounds...');
     // The keys 'bg2', 'bg3', etc., match the data in level-data.js
     scene.load.image('bg2', '/bg2.jpg');

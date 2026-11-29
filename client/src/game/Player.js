@@ -120,4 +120,10 @@ export class Player extends Phaser.GameObjects.Sprite {
       this.setFrame(192);
     });
   }
+
+  cast() {
+    this.setTexture('player-sword');
+    this.play('cast-up', true);
+    this.once('animationcomplete', () => this.setFrame(192));
+  }
 }

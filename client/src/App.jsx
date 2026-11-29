@@ -12,6 +12,7 @@ import RankedTrial from './components/RankedTrial';
 import GameLoadBoundary from './components/GameLoadBoundary';
 import { combatAudio, defaultAudioPreferences } from './game/CombatAudio';
 import { usePendingRuns } from './context/usePendingRuns';
+import { foundry } from './game/foundry';
 import './index.css';
 import './launch.css';
 const Game = lazy(() => import('./components/Game'));
@@ -27,6 +28,7 @@ export default function App() {
   const { user, logout, isAuthenticated } = auth;
   const [playing, setPlaying] = useState(false);
   const [practiceLevel, setPracticeLevel] = useState(null);
+  const [foundryChapter, setFoundryChapter] = useState(false);
   const [run, setRun] = useState(0);
   const [runOwner, setRunOwner] = useState(null);
   const [resumeRanked, setResumeRanked] = useState(false);
@@ -61,10 +63,11 @@ export default function App() {
     catch { /* Audio settings remain available for this visit. */ }
   }, [audioPreferences]);
 
-  const startGame = (level = null) => {
+  const startGame = (level = null, chapter = false) => {
     void combatAudio.unlock();
     setRunOwner(user?.id ?? null);
     setPracticeLevel(level);
+    setFoundryChapter(chapter);
     setPlaying(true);
     setModal(null);
   };
@@ -123,16 +126,28 @@ export default function App() {
     </div>}
     <main>
       {playing ? <section className="play-section">
-        <h1 className="play-title">{practiceLevel ? `Road ${practiceLevel} boss practice` : 'The defense of Delfrost'}</h1>
+        <h1 className="play-title">{foundryChapter ? foundry.title : practiceLevel ? `Road ${practiceLevel} boss practice` : 'The defense of Delfrost'}</h1>
         {practiceLevel && <p className="play-note">Untimed practice. Complete the sentences to defeat the boss.</p>}
         <GameLoadBoundary key={run}>
-          <Suspense fallback={<p role="status">Preparing the forest…</p>}><Game practiceLevel={practiceLevel} onComplete={result => runSaves.save(result, runOwner)}
-            saveStatus={runSaves.pending.length ? '' : runSaves.status} onRestart={() => { startGame(practiceLevel); setRun(run + 1); }} onHome={() => setPlaying(false)} blocked={!!modal} /></Suspense>
+          <Suspense fallback={<p role="status">Preparing the battlefield…</p>}><Game practiceLevel={practiceLevel} foundryChapter={foundryChapter} onComplete={result => runSaves.save(result, runOwner)}
+            saveStatus={runSaves.pending.length ? '' : runSaves.status}
+            onFoundry={() => { startGame(null, true); setRun(current => current + 1); }}
+            onRestart={() => { startGame(practiceLevel, foundryChapter); setRun(current => current + 1); }}
+            onHome={() => setPlaying(false)} blocked={!!modal} /></Suspense>
         </GameLoadBoundary>
       </section> : <>
         <section className="quest-hero">
           <div className="hero-copy"><span className="eyebrow">A keyboard adventure</span><h1>Hold the road.<br />One word at a time.</h1><p>Delfrost’s bell has gone silent, and the dead have taken the roads. Follow a ferryman’s lead, recover the stolen names, and find out who bound them to the bell.</p><div className="hero-actions"><button className="primary" onClick={() => startGame()}>Enter the forest <span aria-hidden="true">→</span></button><button onClick={() => { void combatAudio.unlock(); setModal('tutorial'); }}>Quick tutorial</button><button onClick={() => setModal('practice')}>Practice a boss</button></div><p className="hero-note">Play freely. Sign in to keep your results.<br />Physical keyboard recommended.</p></div>
           <div className="forest-window" role="img" aria-label="The forest road through Delfrost"><div className="scene-caption"><span>01 / The forest road</span><span>Five roads. Five lords.</span></div></div>
+        </section>
+        <section className="foundry-entry" aria-labelledby="foundry-entry-title">
+          <img src={foundry.shots.reveal.image} width="832" height="466" alt="" loading="lazy" />
+          <div>
+            <p className="foundry-entry-version">Version 1.1 · Story chapter</p>
+            <h2 id="foundry-entry-title">{foundry.title}</h2>
+            <p>A second bell rings beneath Delfrost. Head below the city with the Frostblade and Stormbow.</p>
+          </div>
+          <button type="button" className="primary" onClick={() => startGame(null, true)}>Play the Foundry</button>
         </section>
         <section className="field-notes" aria-label="How the quest works"><article><span>01</span><h2>Words become strikes</h2><p>Type an approaching enemy’s word. The final letter lands the blow. No Enter required.</p></article><article><span>02</span><h2>Choose your allies</h2><p>Complete an ally’s word for a shield, more time, or another chance to survive.</p></article><article><span>03</span><h2>Face the sentence</h2><p>Clear the road to summon its lord. Type the sentence to break through its defenses.</p></article></section>
       </>}
