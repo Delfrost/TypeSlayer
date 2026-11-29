@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { roadAt } from '../src/game/roads.js';
 
 test('the Foundry plays from the opening shot through three Sentinel phases and the ending', async ({ page }) => {
-  test.setTimeout(85000);
+  test.setTimeout(108000);
   const errors = [];
   const badAssets = [];
   const saves = [];
@@ -10,7 +11,7 @@ test('the Foundry plays from the opening shot through three Sentinel phases and 
     if (/Texture .*has no frame/i.test(message.text())) errors.push(message.text());
   });
   page.on('response', response => {
-    if (response.status() >= 400 && /\/assets\/(foundry|fx)\//.test(response.url())) badAssets.push(response.url());
+    if (response.status() >= 400 && /\/assets\/(campaign|foundry|fx)\//.test(response.url())) badAssets.push(response.url());
   });
   page.on('request', request => {
     if (request.url().endsWith('/api/games/session')) saves.push(request.url());
@@ -35,12 +36,24 @@ test('the Foundry plays from the opening shot through three Sentinel phases and 
   const word = page.locator('.minion-word-row:not(.row-ally) .minion-word-text').first();
   const combo = page.locator('.foundry-combo-title [role="status"]');
   const comboMilestones = new Map([[3, 'Frostblade'], [6, 'Stormbow'], [9, 'Tempest Break']]);
-  for (let count = 1; count <= 9; count++) {
+  let count = 0;
+  let linkedPack = false;
+  while (count < roadAt(6).kills) {
     await expect(word).toBeVisible({ timeout: 12000 });
-    await normal.pressSequentially(await word.textContent(), { delay: 18 });
-    const move = comboMilestones.get(count);
+    const name = await word.textContent();
+    const matches = page.locator(`.minion-word-row:not(.row-ally)[data-word="${name}"]`);
+    const linkSize = await matches.count();
+    if (linkSize > 1) linkedPack = true;
+    const previous = count;
+    count += linkSize;
+    await normal.pressSequentially(name, { delay: 18 });
+    await expect(matches).toHaveCount(0);
+    const crossed = [...comboMilestones].find(([threshold]) => previous < threshold && count >= threshold);
+    const move = crossed?.[1];
+    if (previous >= 9) continue;
     await expect(combo).toHaveText(move ? `${count} · ${move}` : String(count));
   }
+  expect(linkedPack).toBe(true);
   await assertShot('Frostforged Sentinel', 'reveal', 'Face the Sentinel');
 
   const boss = page.getByRole('textbox', { name: 'Type the boss sentence' });

@@ -17,11 +17,9 @@ export class BackgroundManager {
    * This should be called from the scene's preload() method.
    * @param {Phaser.Scene} scene The scene calling the preload function.
    */
-  static preload(scene, foundryChapter = false) {
-    if (foundryChapter) {
-      scene.load.image('foundry-arena', '/assets/foundry/arena.webp');
-      return;
-    }
+  static preload(scene) {
+    scene.load.image('foundry-arena', '/assets/foundry/arena.webp');
+    scene.load.image('drowned-crossing', '/assets/campaign/crossing.webp');
     console.log('🖼️ Preloading backgrounds...');
     // The keys 'bg2', 'bg3', etc., match the data in level-data.js
     scene.load.image('bg2', '/bg2.jpg');
@@ -70,7 +68,7 @@ export class BackgroundManager {
     // Create the new background, but make it invisible and place it behind the old one
     this.currentBg = this.scene.add.image(400, 300, newBgKey);
     this.currentBg.setDisplaySize(800, 600);
-    this.currentBg.setDepth(-2); // Place it behind the current background
+    this.currentBg.setDepth(-0.5);
     this.currentBg.setAlpha(0); // Start fully transparent
 
     console.log(`✨ Transitioning to background: ${newBgKey}`);

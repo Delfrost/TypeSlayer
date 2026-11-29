@@ -123,7 +123,6 @@ describe('FxManager', () => {
     });
 
     it('registers the PixelFX atlas frame names at their exported frame rate', () => {
-      mockScene.foundryChapter = true;
       fxManager.create();
       expect(mockScene.anims.create).toHaveBeenCalledWith({
         key: 'frost-nova',

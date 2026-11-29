@@ -11,17 +11,13 @@ export const levelData = {
       new Phaser.Curves.Path(425, -50).lineTo(420, 500)
     ]
   },
-  // Level 2: bg2.jpg - Stone road lanes + upper stone fork merging onto main road
+  // The three causeway lanes merge before the landing.
   2: {
-    background: 'bg2',
+    background: 'drowned-crossing',
     paths: [
       new Phaser.Curves.Path(400, -50).lineTo(400, 500),
-      new Phaser.Curves.Path(375, -50).lineTo(380, 500),
-      new Phaser.Curves.Path(425, -50).lineTo(420, 500),
-      new Phaser.Curves.Path(270, -50)
-        .lineTo(320, 160)
-        .lineTo(385, 300)
-        .lineTo(400, 500)
+      new Phaser.Curves.Path(280, -50).lineTo(300, 175).lineTo(365, 395).lineTo(400, 500),
+      new Phaser.Curves.Path(520, -50).lineTo(500, 175).lineTo(435, 395).lineTo(400, 500)
     ]
   },
   // Level 3: bg3.jpg - Stone / dirt trails from gate and right passage

@@ -12,6 +12,7 @@ import RankedTrial from './components/RankedTrial';
 import GameLoadBoundary from './components/GameLoadBoundary';
 import { combatAudio, defaultAudioPreferences } from './game/CombatAudio';
 import { usePendingRuns } from './context/usePendingRuns';
+import { roadAt, roads } from './game/roads';
 import { foundry } from './game/foundry';
 import './index.css';
 import './launch.css';
@@ -20,7 +21,7 @@ const dialogLabels = {
   login: 'Sign in', register: 'Create account', profile: 'Your chronicles', privacy: 'Your data',
   recover: 'Recover your account', reset: 'Choose a new password', delete: 'Delete account', verify: 'Verify your email',
   'email-confirmed': 'Email verified', 'logout-error': 'Sign out', guide: 'Field guide', audio: 'Audio and effects',
-  leaderboard: 'Hall of champions', ranked: 'Ranked road trial', tutorial: 'Tutorial', practice: 'Practice a boss'
+  leaderboard: 'Hall of champions', ranked: 'Ranked road trial', tutorial: 'Tutorial', practice: 'Practice a boss', chapters: 'Story chapters'
 };
 
 export default function App() {
@@ -28,7 +29,7 @@ export default function App() {
   const { user, logout, isAuthenticated } = auth;
   const [playing, setPlaying] = useState(false);
   const [practiceLevel, setPracticeLevel] = useState(null);
-  const [foundryChapter, setFoundryChapter] = useState(false);
+  const [chapterLevel, setChapterLevel] = useState(null);
   const [run, setRun] = useState(0);
   const [runOwner, setRunOwner] = useState(null);
   const [resumeRanked, setResumeRanked] = useState(false);
@@ -63,11 +64,11 @@ export default function App() {
     catch { /* Audio settings remain available for this visit. */ }
   }, [audioPreferences]);
 
-  const startGame = (level = null, chapter = false) => {
+  const startGame = (level = null, chapter = null) => {
     void combatAudio.unlock();
     setRunOwner(user?.id ?? null);
     setPracticeLevel(level);
-    setFoundryChapter(chapter);
+    setChapterLevel(chapter);
     setPlaying(true);
     setModal(null);
   };
@@ -126,28 +127,29 @@ export default function App() {
     </div>}
     <main>
       {playing ? <section className="play-section">
-        <h1 className="play-title">{foundryChapter ? foundry.title : practiceLevel ? `Road ${practiceLevel} boss practice` : 'The defense of Delfrost'}</h1>
+        <h1 className="play-title">{chapterLevel ? roadAt(chapterLevel).title : practiceLevel ? `Road ${practiceLevel} boss practice` : 'The defense of Delfrost'}</h1>
         {practiceLevel && <p className="play-note">Untimed practice. Complete the sentences to defeat the boss.</p>}
         <GameLoadBoundary key={run}>
-          <Suspense fallback={<p role="status">Preparing the battlefield…</p>}><Game practiceLevel={practiceLevel} foundryChapter={foundryChapter} onComplete={result => runSaves.save(result, runOwner)}
+          <Suspense fallback={<p role="status">Preparing the battlefield…</p>}><Game practiceLevel={practiceLevel} chapterLevel={chapterLevel} onComplete={result => runSaves.save(result, runOwner)}
             saveStatus={runSaves.pending.length ? '' : runSaves.status}
-            onFoundry={() => { startGame(null, true); setRun(current => current + 1); }}
-            onRestart={() => { startGame(practiceLevel, foundryChapter); setRun(current => current + 1); }}
+            onRestart={() => { startGame(practiceLevel, chapterLevel); setRun(current => current + 1); }}
             onHome={() => setPlaying(false)} blocked={!!modal} /></Suspense>
         </GameLoadBoundary>
       </section> : <>
         <section className="quest-hero">
           <div className="hero-copy"><span className="eyebrow">A keyboard adventure</span><h1>Hold the road.<br />One word at a time.</h1><p>Delfrost’s bell has gone silent, and the dead have taken the roads. Follow a ferryman’s lead, recover the stolen names, and find out who bound them to the bell.</p><div className="hero-actions"><button className="primary" onClick={() => startGame()}>Enter the forest <span aria-hidden="true">→</span></button><button onClick={() => { void combatAudio.unlock(); setModal('tutorial'); }}>Quick tutorial</button><button onClick={() => setModal('practice')}>Practice a boss</button></div><p className="hero-note">Play freely. Sign in to keep your results.<br />Physical keyboard recommended.</p></div>
-          <div className="forest-window" role="img" aria-label="The forest road through Delfrost"><div className="scene-caption"><span>01 / The forest road</span><span>Five roads. Five lords.</span></div></div>
+          <div className="forest-window" role="img" aria-label="The forest road through Delfrost"><div className="scene-caption"><span>The Forest Road</span><span>Six story chapters</span></div></div>
         </section>
         <section className="foundry-entry" aria-labelledby="foundry-entry-title">
           <img src={foundry.shots.reveal.image} width="832" height="466" alt="" loading="lazy" />
           <div>
-            <p className="foundry-entry-version">Version 1.1 · Story chapter</p>
-            <h2 id="foundry-entry-title">{foundry.title}</h2>
-            <p>A second bell rings beneath Delfrost. Head below the city with the Frostblade and Stormbow.</p>
+            <h2 id="foundry-entry-title">Story chapters</h2>
+            <p>Choose any road and play its full encounter, from the opening scene to its boss.</p>
           </div>
-          <button type="button" className="primary" onClick={() => startGame(null, true)}>Play the Foundry</button>
+          <div className="chapter-actions">
+            <button type="button" className="primary" onClick={() => setModal('chapters')}>Choose a chapter</button>
+            <button type="button" onClick={() => startGame(null, foundry.level)}>Play the Foundry</button>
+          </div>
         </section>
         <section className="field-notes" aria-label="How the quest works"><article><span>01</span><h2>Words become strikes</h2><p>Type an approaching enemy’s word. The final letter lands the blow. No Enter required.</p></article><article><span>02</span><h2>Choose your allies</h2><p>Complete an ally’s word for a shield, more time, or another chance to survive.</p></article><article><span>03</span><h2>Face the sentence</h2><p>Clear the road to summon its lord. Type the sentence to break through its defenses.</p></article></section>
       </>}
@@ -170,10 +172,19 @@ export default function App() {
       {modal === 'logout-error' && <><h2>Sign out</h2><p role="status">{message}</p><button onClick={signOut}>Try again</button></>}
       {modal === 'tutorial' && <Tutorial onFinish={() => setModal('practice')} />}
       {modal === 'audio' && <AudioSettings preferences={audioPreferences} onChange={setAudioPreferences} />}
+      {modal === 'chapters' && <>
+        <h2>Story chapters</h2>
+        <div className="chapter-menu">{roads.map(road => (
+          <button type="button" key={road.id} onClick={() => startGame(null, road.level)}>
+            <img src={road.shots.arrival.image} alt="" width="96" height="54" />
+            <span><strong>{road.title}</strong><small>{road.boss}</small></span>
+          </button>
+        ))}</div>
+      </>}
       {modal === 'practice' && <>
         <h2>Practice a boss</h2>
         <p>Choose a road. The boss waits while you type, and practice stays separate from campaign results.</p>
-        <div className="practice-roads">{[1, 2, 3, 4, 5].map(level => <button key={level} onClick={() => startGame(level)}>Road {level}</button>)}</div>
+        <div className="practice-roads">{roads.map(({ level }) => <button key={level} onClick={() => startGame(level)}>Road {level}</button>)}</div>
       </>}
       {modal === 'leaderboard' && <><button className="primary" onClick={() => setModal('ranked')}>Enter a ranked trial</button><Leaderboard onClose={() => setModal(null)} /></>}
       {modal === 'ranked' && <RankedTrial signedIn={isAuthenticated} requestSignIn={() => {
@@ -181,7 +192,7 @@ export default function App() {
         setResumeRanked(true);
         setModal('login');
       }} onLeaderboard={() => setModal('leaderboard')} />}
-      {modal === 'guide' && <><span className="eyebrow">The field guide</span><h2>Make every letter count</h2><p>Type a listed word to strike automatically. Use <kbd>Backspace</kbd> to correct a mistake and <kbd>Escape</kbd> to clear an unfinished word.</p><p>Allies grant temporary benefits. After eight defeated enemies, clear the road and face a boss. Type its sentence, including spaces and punctuation; letter case does not matter.</p><p>Use Pause or switch tabs to pause the quest. Resume when ready. Survive all five roads to save Delfrost.</p></>}
+      {modal === 'guide' && <><span className="eyebrow">The field guide</span><h2>Make every letter count</h2><p>Type a listed word to strike automatically. One word defeats every enemy sharing that name. At 3, 6 and 9 defeats in a streak, you use the road’s special weapons.</p><p>Type the word beside a relic to collect it. Three archer hits or two sword hits cost one life. A boss hit takes one life, and a ward blocks a hit.</p><p>Clear the wave to summon the boss. Type its sentence, including spaces and punctuation. Letter case does not matter. Use <kbd>Escape</kbd> to clear an unfinished word.</p></>}
       {modal === 'profile' && <><h2>Your chronicles</h2>
         {user?.emailVerificationAvailable && !user.emailVerified && <><p>Verify your email to enter ranked trials.</p><EmailVerification /></>}
         <p role="status">{message}</p>{!message && !history.length && <p>Your first adventure is still ahead.</p>}<ul className="history-list">{history.map(item => <li key={item._id}><span>{new Date(item.playedAt).toLocaleDateString()} · {item.gameMode === 'ranked_trial' ? 'Trial road' : 'Road'} {item.level}</span><strong>{item.score} points</strong><span>{item.wpm} {item.wpmVersion === 2 ? 'active WPM' : item.wpmVersion === 3 ? 'trial WPM' : 'run-average WPM'} · {item.accuracy}% accuracy</span></li>)}</ul></>}

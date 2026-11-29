@@ -16,7 +16,7 @@ const gameSessionSchema = new mongoose.Schema({
     type: Number,
     required: true,
     min: 1,
-    max: 5
+    max: 6
   },
   wpm: {
     type: Number,
@@ -52,6 +52,10 @@ const gameSessionSchema = new mongoose.Schema({
       default: 0
     },
     bossesDefeated: {
+      type: Number,
+      default: 0
+    },
+    relicsCollected: {
       type: Number,
       default: 0
     },

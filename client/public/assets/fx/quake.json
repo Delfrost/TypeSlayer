@@ -1,0 +1,1161 @@
+{
+ "frames": [
+  {
+   "filename": "quake 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 1",
+   "frame": {
+    "x": 288,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 2",
+   "frame": {
+    "x": 576,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 3",
+   "frame": {
+    "x": 864,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 4",
+   "frame": {
+    "x": 1152,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 5",
+   "frame": {
+    "x": 0,
+    "y": 104,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 6",
+   "frame": {
+    "x": 288,
+    "y": 104,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 7",
+   "frame": {
+    "x": 576,
+    "y": 104,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 8",
+   "frame": {
+    "x": 864,
+    "y": 104,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 9",
+   "frame": {
+    "x": 1152,
+    "y": 104,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 10",
+   "frame": {
+    "x": 0,
+    "y": 208,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 11",
+   "frame": {
+    "x": 288,
+    "y": 208,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 12",
+   "frame": {
+    "x": 576,
+    "y": 208,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 13",
+   "frame": {
+    "x": 864,
+    "y": 208,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 14",
+   "frame": {
+    "x": 1152,
+    "y": 208,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 15",
+   "frame": {
+    "x": 0,
+    "y": 312,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 16",
+   "frame": {
+    "x": 288,
+    "y": 312,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 17",
+   "frame": {
+    "x": 576,
+    "y": 312,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 18",
+   "frame": {
+    "x": 864,
+    "y": 312,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 19",
+   "frame": {
+    "x": 1152,
+    "y": 312,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 20",
+   "frame": {
+    "x": 0,
+    "y": 416,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 21",
+   "frame": {
+    "x": 288,
+    "y": 416,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 22",
+   "frame": {
+    "x": 576,
+    "y": 416,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 23",
+   "frame": {
+    "x": 864,
+    "y": 416,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 24",
+   "frame": {
+    "x": 1152,
+    "y": 416,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 25",
+   "frame": {
+    "x": 0,
+    "y": 520,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 26",
+   "frame": {
+    "x": 288,
+    "y": 520,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 27",
+   "frame": {
+    "x": 576,
+    "y": 520,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 28",
+   "frame": {
+    "x": 864,
+    "y": 520,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 29",
+   "frame": {
+    "x": 1152,
+    "y": 520,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 30",
+   "frame": {
+    "x": 0,
+    "y": 624,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 31",
+   "frame": {
+    "x": 288,
+    "y": 624,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 32",
+   "frame": {
+    "x": 576,
+    "y": 624,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 33",
+   "frame": {
+    "x": 864,
+    "y": 624,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 34",
+   "frame": {
+    "x": 1152,
+    "y": 624,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 35",
+   "frame": {
+    "x": 0,
+    "y": 728,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 36",
+   "frame": {
+    "x": 288,
+    "y": 728,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 37",
+   "frame": {
+    "x": 576,
+    "y": 728,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 38",
+   "frame": {
+    "x": 864,
+    "y": 728,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 39",
+   "frame": {
+    "x": 1152,
+    "y": 728,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 40",
+   "frame": {
+    "x": 0,
+    "y": 832,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 41",
+   "frame": {
+    "x": 288,
+    "y": 832,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 42",
+   "frame": {
+    "x": 576,
+    "y": 832,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 43",
+   "frame": {
+    "x": 864,
+    "y": 832,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 44",
+   "frame": {
+    "x": 1152,
+    "y": 832,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 45",
+   "frame": {
+    "x": 0,
+    "y": 936,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 46",
+   "frame": {
+    "x": 288,
+    "y": 936,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 47",
+   "frame": {
+    "x": 576,
+    "y": 936,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 48",
+   "frame": {
+    "x": 864,
+    "y": 936,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 49",
+   "frame": {
+    "x": 1152,
+    "y": 936,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  },
+  {
+   "filename": "quake 50",
+   "frame": {
+    "x": 0,
+    "y": 1040,
+    "w": 288,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 288,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 288,
+    "h": 104
+   },
+   "duration": 63
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "quake.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1440,
+   "h": 1144
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "quake",
+    "from": 0,
+    "to": 50,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "nature/quake",
+   "name": "Quake",
+   "fps": 16,
+   "loop": false,
+   "frames": 51,
+   "frameSize": [
+    288,
+    104
+   ],
+   "pivot": [
+    144,
+    88
+   ],
+   "columns": 5
+  }
+ }
+}

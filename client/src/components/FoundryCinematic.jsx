@@ -9,6 +9,7 @@ export default function FoundryCinematic({ shot, shotId, reduced, blocked, onCon
   return <section className={`foundry-cinematic${reduced ? ' foundry-cinematic-still' : ''}`} data-shot={shotId} aria-labelledby="foundry-shot-title">
     <div className="foundry-shot-art">
       <img src={shot.image} alt="" width="832" height="466" />
+      {shot.portrait && <img className="shot-portrait" src={shot.portrait} alt="" width="256" height="256" />}
     </div>
     <div className="foundry-shot-caption">
       <div>

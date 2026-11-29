@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
 import { combatAudio } from './CombatAudio.js';
 
-const baseEffects = ['sword-slash', 'hit-spark', 'poof', 'crit-hit', 'plasma-explosion', 'combo-counter', 'collect-burst'];
-const foundryEffects = ['frost-nova', 'ice-spikes', 'ice-shatter', 'snowflake-burst', 'zap-hit', 'thunderclap', 'lightning-strike'];
+const effects = [
+  'sword-slash', 'hit-spark', 'poof', 'crit-hit', 'plasma-explosion', 'combo-counter', 'collect-burst',
+  'frost-nova', 'ice-spikes', 'ice-shatter', 'snowflake-burst', 'zap-hit', 'thunderclap', 'lightning-strike',
+  'fire-ring', 'mana-burst', 'earth-spike', 'quake', 'chain-lightning'
+];
 
 /**
  * Manages PixelFX animations and visual effects in TypeSlayer.
@@ -22,9 +25,8 @@ export class FxManager {
    * Preload all PixelFX sprite sheets and metadata.
    * @param {Phaser.Scene} scene
    */
-  static preload(scene, foundryChapter = false) {
-    const keys = foundryChapter ? [...baseEffects, ...foundryEffects] : baseEffects;
-    for (const key of keys) {
+  static preload(scene) {
+    for (const key of effects) {
       scene.load.aseprite(key, `/assets/fx/${key}.png`, `/assets/fx/${key}.json`);
     }
   }
@@ -33,9 +35,7 @@ export class FxManager {
    * Initialize animations from loaded Aseprite files.
    */
   create() {
-    const keys = this.scene.foundryChapter ? [...baseEffects, ...foundryEffects] : baseEffects;
-
-    for (const key of keys) {
+    for (const key of effects) {
       const sheet = this.scene.cache.json.get(key);
       if (!Array.isArray(sheet?.frames) || !sheet.meta?.pixelfx?.fps) continue;
       this.scene.anims.create({
