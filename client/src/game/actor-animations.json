@@ -1,0 +1,333 @@
+{
+  "contact": 8,
+  "actors": {
+    "hound": {
+      "width": 100,
+      "height": 94,
+      "originY": 0.5,
+      "stride": 20,
+      "clips": {
+        "idle": [
+          0,
+          8
+        ],
+        "walk": [
+          8,
+          12
+        ],
+        "attack": [
+          20,
+          17
+        ],
+        "cast": [
+          20,
+          17
+        ],
+        "hit": [
+          37,
+          5
+        ],
+        "fall": [
+          42,
+          8
+        ]
+      }
+    },
+    "swordsman": {
+      "width": 100,
+      "height": 94,
+      "originY": 0.5,
+      "stride": 20,
+      "clips": {
+        "idle": [
+          0,
+          8
+        ],
+        "walk": [
+          8,
+          12
+        ],
+        "attack": [
+          20,
+          17
+        ],
+        "cast": [
+          20,
+          17
+        ],
+        "hit": [
+          37,
+          5
+        ],
+        "fall": [
+          42,
+          8
+        ]
+      }
+    },
+    "archer": {
+      "width": 100,
+      "height": 94,
+      "originY": 0.5,
+      "stride": 20,
+      "clips": {
+        "idle": [
+          0,
+          8
+        ],
+        "walk": [
+          8,
+          12
+        ],
+        "attack": [
+          20,
+          17
+        ],
+        "cast": [
+          37,
+          17
+        ],
+        "hit": [
+          54,
+          5
+        ],
+        "fall": [
+          59,
+          8
+        ]
+      },
+      "release": [
+        3.46,
+        4.27
+      ]
+    },
+    "hex": {
+      "width": 100,
+      "height": 94,
+      "originY": 0.5,
+      "stride": 20,
+      "clips": {
+        "idle": [
+          0,
+          8
+        ],
+        "walk": [
+          8,
+          12
+        ],
+        "attack": [
+          20,
+          17
+        ],
+        "cast": [
+          20,
+          17
+        ],
+        "hit": [
+          37,
+          5
+        ],
+        "fall": [
+          42,
+          8
+        ]
+      }
+    },
+    "briar": {
+      "width": 208,
+      "height": 196,
+      "originY": 0.613265306122449,
+      "stride": 34,
+      "clips": {
+        "idle": [
+          0,
+          8
+        ],
+        "walk": [
+          8,
+          12
+        ],
+        "attack": [
+          20,
+          17
+        ],
+        "cast": [
+          20,
+          17
+        ],
+        "hit": [
+          37,
+          5
+        ],
+        "fall": [
+          42,
+          8
+        ]
+      }
+    },
+    "ferryman": {
+      "width": 208,
+      "height": 196,
+      "originY": 0.613265306122449,
+      "stride": 34,
+      "clips": {
+        "idle": [
+          0,
+          8
+        ],
+        "walk": [
+          8,
+          12
+        ],
+        "attack": [
+          20,
+          17
+        ],
+        "cast": [
+          20,
+          17
+        ],
+        "hit": [
+          37,
+          5
+        ],
+        "fall": [
+          42,
+          8
+        ]
+      }
+    },
+    "captain": {
+      "width": 208,
+      "height": 196,
+      "originY": 0.613265306122449,
+      "stride": 34,
+      "clips": {
+        "idle": [
+          0,
+          8
+        ],
+        "walk": [
+          8,
+          12
+        ],
+        "attack": [
+          20,
+          17
+        ],
+        "cast": [
+          20,
+          17
+        ],
+        "hit": [
+          37,
+          5
+        ],
+        "fall": [
+          42,
+          8
+        ]
+      }
+    },
+    "king": {
+      "width": 208,
+      "height": 196,
+      "originY": 0.613265306122449,
+      "stride": 34,
+      "clips": {
+        "idle": [
+          0,
+          8
+        ],
+        "walk": [
+          8,
+          12
+        ],
+        "attack": [
+          20,
+          17
+        ],
+        "cast": [
+          20,
+          17
+        ],
+        "hit": [
+          37,
+          5
+        ],
+        "fall": [
+          42,
+          8
+        ]
+      }
+    },
+    "warden": {
+      "width": 208,
+      "height": 196,
+      "originY": 0.613265306122449,
+      "stride": 34,
+      "clips": {
+        "idle": [
+          0,
+          8
+        ],
+        "walk": [
+          8,
+          12
+        ],
+        "attack": [
+          20,
+          17
+        ],
+        "cast": [
+          37,
+          17
+        ],
+        "hit": [
+          54,
+          5
+        ],
+        "fall": [
+          59,
+          8
+        ]
+      },
+      "release": [
+        34.01,
+        -27.93
+      ]
+    },
+    "foundry": {
+      "width": 208,
+      "height": 196,
+      "originY": 0.5915816326530612,
+      "stride": 34,
+      "clips": {
+        "idle": [
+          0,
+          8
+        ],
+        "walk": [
+          8,
+          12
+        ],
+        "attack": [
+          20,
+          17
+        ],
+        "cast": [
+          37,
+          17
+        ],
+        "hit": [
+          54,
+          5
+        ],
+        "fall": [
+          59,
+          8
+        ]
+      }
+    }
+  }
+}

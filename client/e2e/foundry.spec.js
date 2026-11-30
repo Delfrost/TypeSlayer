@@ -11,7 +11,7 @@ test('the Foundry plays from the opening shot through three Sentinel phases and 
     if (/Texture .*has no frame/i.test(message.text())) errors.push(message.text());
   });
   page.on('response', response => {
-    if (response.status() >= 400 && /\/assets\/(campaign|foundry|fx)\//.test(response.url())) badAssets.push(response.url());
+    if (response.status() >= 400 && /\/assets\/(actor-animations|campaign|foundry|fx)\//.test(response.url())) badAssets.push(response.url());
   });
   page.on('request', request => {
     if (request.url().endsWith('/api/games/session')) saves.push(request.url());

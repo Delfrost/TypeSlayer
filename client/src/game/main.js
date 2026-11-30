@@ -2,7 +2,8 @@ import Phaser from "phaser";
 import { levelData } from './level-data.js';
 import { BackgroundManager } from './BackgroundManager.js';
 import { Enemy } from './Enemy.js';
-import { Player, BOW_FIRST_FRAME, BOW_LAST_FRAME, BOW_FRAME_RATE, ATTACK_CONTACT_MS } from './Player.js';
+import { AnimatedActor, FALL_MS, HIT_POSE_MS } from './AnimatedActor.js';
+import { Player, BOW_FIRST_FRAME, BOW_LAST_FRAME, BOW_FRAME_RATE } from './Player.js';
 import { FxManager } from './FxManager.js'; 
 import { ACTIVE_WPM_VERSION, TypingSpeed } from './TypingSpeed.js';
 import { bossApproachMs, BOSS_HITS } from './bossPacing.js';
@@ -76,10 +77,10 @@ class PlayScene extends Phaser.Scene {
     this.load.json('wordlist', '/words.json');
     this.load.json('sentenceParts', '/sentence_parts.json');
     for (const road of roads) {
-      this.load.image(road.id, road.sprite);
+      AnimatedActor.preload(this, road.id);
       this.load.image(`relic-${road.level}`, road.relicIcon);
     }
-    for (const { key } of Object.values(ENEMIES)) this.load.image(key, `/assets/campaign/${key}.png`);
+    for (const { key } of Object.values(ENEMIES)) AnimatedActor.preload(this, key);
     BackgroundManager.preload(this);
     FxManager.preload(this);
   
@@ -107,9 +108,6 @@ class PlayScene extends Phaser.Scene {
     // Row 4-7: Thrust (Up/Left/Down/Right), 8 frames each
     // Row 8-11: Walk (Up/Left/Down/Right), 9 frames each
     // Row 12-15: Slash (Up/Left/Down/Right), 6 frames each
-
-    // 1. WALK UP (Row 8, frames 192-200)
-    this.anims.create({ key: 'walk-up', frames: this.anims.generateFrameNumbers('player-sword', { start: 192, end: 200 }), frameRate: 15, repeat: -1 });
 
     // 2. SWORD SLASH UP (Row 12, frames 288-293) — actual wide sword swing
     this.anims.create({ key: 'slash-up', frames: this.anims.generateFrameNumbers('player-sword', { start: 288, end: 293 }), frameRate: 20, repeat: 0 });
@@ -492,7 +490,8 @@ spawnHealerAlly() {
     this.gameState.bossActive = true;
     const bossHp = this.road.phases?.length ?? BOSS_HITS[this.road.level - 1];
     const line = this.road.phases?.[0].sentence ?? this.generateBossSentence(this.road.level);
-    const boss = this.add.sprite(400, 218, this.road.id).setOrigin(0.5, 0.65).setDisplaySize(165, 150).setDepth(3);
+    const boss = new AnimatedActor(this, 400, 218, this.road.id);
+    this.add.existing(boss);
     const wordText = this.add.text(400, 102, line, {
       fontSize: '18px', fontFamily: 'Courier New, monospace', color: '#ddf3ff',
       backgroundColor: '#151d26', padding: { x: 12, y: 8 }, align: 'center', wordWrap: { width: 420 }
@@ -530,13 +529,15 @@ spawnHealerAlly() {
     const phase = this.bossPhase(boss);
     const ranged = ['bow', 'storm', 'rune'].includes(phase.weapon);
     const attackY = ranged ? 325 : 435;
+    const position = { y: boss.y };
     const tween = this.tweens.add({
-      targets: [boss, wordText],
-      y: target => target === boss ? attackY : attackY - 116,
+      targets: position,
+      y: attackY,
       duration: phase.approach ?? bossApproachMs(this.road.level, boss.getData('word')),
       ease: 'Linear',
-      onUpdate: (_tween, target) => {
-        if (!this.reducedEffects && target === boss) boss.setRotation(Math.sin(boss.y / 12) * 0.035);
+      onUpdate: () => {
+        boss.moveAlong(400, position.y);
+        wordText.setY(position.y - 116);
       },
       onComplete: () => {
         if (!boss.getData('matched') && !this.gameState.gameOver) {
@@ -555,6 +556,11 @@ spawnHealerAlly() {
     const targetX = this.player.x;
     const targetY = this.player.y - 10;
     const canStrike = () => enemy.active && !enemy.getData('matched') && !this.gameState.gameOver;
+    let landed = false;
+    let recovered = false;
+    const finish = () => {
+      if (landed && recovered && enemy.active) onComplete?.();
+    };
     const hit = () => {
       if (!canStrike()) return;
       const angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, targetX, targetY);
@@ -562,14 +568,24 @@ spawnHealerAlly() {
       if (attackType === 'hex') this.fxManager.playElement('mana-burst', targetX, targetY, { scale: 0.55 });
       this.playImpactSpark(targetX, targetY, angle, isBow, this.gameState.shield ? 0xffe18a : 0xff8266);
       this.takeEnemyHit(targetX, targetY, damage);
-      if (enemy.active) onComplete?.();
+      if (enemy.active && !enemy.getData('isBoss') && !isBow && onComplete) {
+        enemy.setData('matched', true);
+        enemy.hideLabels();
+        this.syncWordsToBridge();
+      }
+      landed = true;
+      finish();
     };
     const windup = isBow ? 360 : 500;
-    if (!this.reducedEffects) this.tweens.add({ targets: enemy, angle: -13, duration: windup / 2, yoyo: true });
-    this.time.delayedCall(windup, () => {
+    enemy.windUp('attack', windup, () => {
       if (!canStrike()) return;
-      if (isBow) this.fireArrow(enemy.x, enemy.y, targetX, targetY, hit, 0xffac74);
-      else hit();
+      if (isBow) {
+        const origin = enemy.arrowOrigin();
+        this.fireArrow(origin.x, origin.y, targetX, targetY, hit, 0xffac74);
+      } else hit();
+    }, () => {
+      recovered = true;
+      finish();
     });
   }
 
@@ -616,14 +632,15 @@ spawnHealerAlly() {
       rune: ['mana-burst', 420, 0], fusion: ['thunderclap', 480, 0]
     };
     const [effect, windup, offset] = attacks[phase.weapon];
-    if (!this.reducedEffects) this.tweens.add({ targets: boss, angle: -11, duration: windup / 2, yoyo: true });
     this.showNotification(phase.attack, '#a5e8ff', windup + 500);
     boss.setData('threatFx', [this.fxManager.playElement(effect, x + offset, y + 12, { scale: 1.1 })]);
-    this.time.delayedCall(windup, () => {
+    const clip = ['storm', 'rune', 'fusion'].includes(phase.weapon) ? 'cast' : 'attack';
+    boss.windUp(clip, windup, () => {
       if (!boss.active || boss.getData('matched') || this.gameState.gameOver) return;
       boss.setData('threatFx', []);
       combatAudio.cue(phase.weapon === 'frost' ? 'frost' : 'storm');
       this.takeEnemyHit(x, y, HIT_DAMAGE.boss);
+    }, () => {
       onComplete();
     });
   }
@@ -632,11 +649,17 @@ spawnHealerAlly() {
     this.typingSpeed.endBurst();
     boss.setData({ matched: true, charging: false });
     this.bridge?.onBossUpdate?.({ active: true, name: this.road.boss, sentence: '', typedCount: 0, retreating: true });
+    const position = { y: boss.y };
     this.tweens.add({
-      targets: [boss, wordText],
-      y: target => target === boss ? 218 : 102,
+      targets: position,
+      y: 218,
+      delay: boss.motion.clip === 'hit' ? HIT_POSE_MS : 0,
       duration: 850,
       ease: 'Quad.easeOut',
+      onUpdate: () => {
+        boss.moveAlong(400, position.y, -1);
+        wordText.setY(position.y - 116);
+      },
       onComplete: () => {
         if (this.gameState.gameOver || !boss.active) return;
         if (generateNewWord) {
@@ -647,7 +670,7 @@ spawnHealerAlly() {
         this.bossTypedCount = 0;
         wordText.setAlpha(1);
         boss.setData('matched', false);
-        boss.setRotation(0);
+        boss.idle();
         this.syncBoss(boss);
         this.approachBoss(boss, wordText);
       }
@@ -1001,8 +1024,17 @@ spawnHealerAlly() {
       this.showNotification(`${points} pts (x${this.gameState.comboMultiplier} combo!)`, '#ffaa00', 1000);
     }
 
-    enemy.destroy();
+    this.enemyGroup.remove(enemy);
+    enemy.hideLabels?.();
     if (isBoss) wordText.destroy();
+    enemy.fall();
+    this.tweens.add({
+      targets: enemy,
+      delay: FALL_MS * 0.45,
+      alpha: 0,
+      duration: FALL_MS * 0.55,
+      onComplete: () => enemy.destroy()
+    });
     this.updateBossProgress();
     this.syncWordsToBridge();
     this.checkAndSpawnBoss();
@@ -1012,21 +1044,18 @@ spawnHealerAlly() {
     enemy.setData('matched', true);
     enemy.getData('tween')?.stop();
     enemy.getData('threatFx')?.forEach(fx => fx && fx.destroy());
+    enemy.idle();
     if (weapon) {
       this.attackWithWeapon(enemy, damage, weapon);
       return;
     }
-    const attackType = this.player.attack(enemy.x, enemy.y);
-    const hit = () => {
-      if (enemy.active && !this.gameState.gameOver) this.applyAttackImpact(enemy, damage, attackType);
-    };
-    this.time.delayedCall(ATTACK_CONTACT_MS[attackType], () => {
+    this.player.attack(enemy.x, enemy.y, attackType => {
       if (!enemy.active || this.gameState.gameOver) return;
-      if (attackType === 'bow') {
-        this.fireArrow(this.player.x + 9, this.player.y - 37, enemy.x, enemy.y - 8, hit);
-      } else {
-        hit();
-      }
+      const hit = () => {
+        if (enemy.active && !this.gameState.gameOver) this.applyAttackImpact(enemy, damage, attackType);
+      };
+      if (attackType === 'bow') this.fireArrow(this.player.x + 9, this.player.y - 37, enemy.x, enemy.y - 8, hit);
+      else hit();
     });
   }
 
@@ -1058,25 +1087,27 @@ spawnHealerAlly() {
     };
 
     if (hasFrost) {
-      if (weapon === 'fusion') this.player.cast();
-      else this.time.delayedCall(430 - ATTACK_CONTACT_MS.slash, () => {
-        if (enemy.active && !this.gameState.gameOver) this.player.slash();
+      this.player.perform(weapon === 'fusion' ? 'cast' : 'slash', impact, {
+        contactMs: 430,
+        onStart: () => this.fxManager.playElement('frost-nova', x, groundY, {
+          scale: weapon === 'fusion' ? 1.35 : 1, depth: 8
+        })
       });
-      this.fxManager.playElement('frost-nova', x, groundY, { scale: weapon === 'fusion' ? 1.35 : 1, depth: 8 });
-      this.time.delayedCall(430, impact);
     } else if (weapon === 'storm') {
-      this.player.shootBow();
-      this.time.delayedCall(ATTACK_CONTACT_MS.bow, () => {
+      this.player.perform('bow', () => {
         if (!enemy.active || this.gameState.gameOver) return;
         this.fireArrow(this.player.x + 9, this.player.y - 37, x, impactY - 8, impact, amber);
       });
     } else {
       const effects = { fire: ['fire-ring', 460], rune: ['mana-burst', 340], earth: ['quake', 430], bolt: ['lightning-strike', 780] };
       const [effect, delay] = effects[weapon];
-      this.player.cast();
-      this.fxManager.playElement(effect, x, groundY);
-      if (weapon === 'bolt') this.fxManager.playElement('chain-lightning', x - 46, impactY);
-      this.time.delayedCall(delay, impact);
+      this.player.perform('cast', impact, {
+        contactMs: delay,
+        onStart: () => {
+          this.fxManager.playElement(effect, x, groundY);
+          if (weapon === 'bolt') this.fxManager.playElement('chain-lightning', x - 46, impactY);
+        }
+      });
     }
   }
 
@@ -1095,6 +1126,7 @@ spawnHealerAlly() {
     if (newHp <= 0) {
       this.handleEnemyDefeat(enemy);
     } else if (enemy.getData('isBoss')) {
+      enemy.react();
       if (!combatAudio.preferences.reducedEffects) {
         enemy.setTintFill(0xffdc98);
         this.time.delayedCall(65, () => { if (enemy.active) enemy.clearTint(); });

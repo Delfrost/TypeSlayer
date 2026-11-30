@@ -1,16 +1,14 @@
 import Phaser from "phaser";
+import { AnimatedActor } from './AnimatedActor.js';
 
 /**
  * Represents a single enemy in the game.
  * Walks stone paths at physically matched speeds with progressive letter reveal.
  */
-export class Enemy extends Phaser.GameObjects.Sprite {
+export class Enemy extends AnimatedActor {
   constructor(scene, path, enemyType, word) {
     const startPoint = path.getStartPoint();
     super(scene, startPoint.x, startPoint.y, enemyType.key);
-
-    this.setOrigin(0.5);
-    this.setDepth(3);
 
     this.scene = scene;
     this.path = path;
@@ -110,14 +108,16 @@ export class Enemy extends Phaser.GameObjects.Sprite {
       onUpdate: (tw) => {
         const t = tw.targets[0].t;
         const position = this.path.getPoint(t);
-        const step = this.scene.reducedEffects ? 0 : Math.sin(t * pathLength / 6) * 3;
-        this.setPosition(position.x, position.y + step);
+        this.moveAlong(position.x, position.y);
         this.wordText.setPosition(position.x, this.y - 40);
         this.healthTrack.setPosition(position.x, this.y - 24);
         this.healthFill.setPosition(position.x - 16, this.y - 24);
         this.updateWordReveal(t / end);
       },
-      onComplete: () => onCompleteCallback(this)
+      onComplete: () => {
+        this.idle();
+        onCompleteCallback(this);
+      }
     });
 
     if (this.scene.gameState.timeSlowActive) {
@@ -135,5 +135,11 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.healthTrack?.destroy();
     this.healthFill?.destroy();
     super.destroy(fromScene);
+  }
+
+  hideLabels() {
+    this.wordText.setVisible(false);
+    this.healthTrack.setVisible(false);
+    this.healthFill.setVisible(false);
   }
 }

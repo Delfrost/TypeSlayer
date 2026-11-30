@@ -1,5 +1,5 @@
-import { Player } from './Player.js';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { BOW_RELEASE_FRAME, Player } from './Player.js';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 describe('Player', () => {
   let player;
@@ -34,5 +34,28 @@ describe('Player', () => {
       const farResult = player.attack(700, 100);
       expect(farResult).toBe('bow');
     });
+  });
+
+  it('releases linked arrows once each when the bow reaches its release pose', () => {
+    player.anims = { timeScale: 1 };
+    const first = vi.fn();
+    const linked = vi.fn();
+    const queued = vi.fn();
+    const play = vi.spyOn(player, 'play');
+
+    player.attack(400, 100, first);
+    player.attack(400, 100, linked);
+    player.perform('cast', queued);
+    expect(play).toHaveBeenCalledTimes(1);
+
+    player.releaseMove('bow-shoot-up', BOW_RELEASE_FRAME - 1);
+    expect(first).not.toHaveBeenCalled();
+    expect(linked).not.toHaveBeenCalled();
+
+    player.releaseMove('bow-shoot-up', BOW_RELEASE_FRAME);
+    player.releaseMove('bow-shoot-up', BOW_RELEASE_FRAME + 1);
+    expect(first).toHaveBeenCalledExactlyOnceWith('bow');
+    expect(linked).toHaveBeenCalledExactlyOnceWith('bow');
+    expect(queued).not.toHaveBeenCalled();
   });
 });
