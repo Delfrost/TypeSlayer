@@ -5,7 +5,7 @@
       "width": 100,
       "height": 94,
       "originY": 0.5,
-      "stride": 20,
+      "stride": 19,
       "clips": {
         "idle": [
           0,
@@ -37,7 +37,7 @@
       "width": 100,
       "height": 94,
       "originY": 0.5,
-      "stride": 20,
+      "stride": 23,
       "clips": {
         "idle": [
           0,
@@ -69,7 +69,7 @@
       "width": 100,
       "height": 94,
       "originY": 0.5,
-      "stride": 20,
+      "stride": 22,
       "clips": {
         "idle": [
           0,
@@ -105,7 +105,7 @@
       "width": 100,
       "height": 94,
       "originY": 0.5,
-      "stride": 20,
+      "stride": 21,
       "clips": {
         "idle": [
           0,

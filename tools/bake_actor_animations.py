@@ -18,27 +18,27 @@ OUTPUT = ASSETS / 'actor-animations'
 # Extra pins keep the blade, bow, shield or staff rigid around a grip.
 RIGS = {
     'hound': dict(
-        style='pounce', head=(63, 49), body=(47, 42),
+        style='pounce', gait=(19, 5), head=(63, 49), body=(47, 42),
         legs=[[(25, 46), (18, 68), (12, 94)], [(77, 53), (84, 71), (90, 94)],
               [(34, 42), (31, 63), (37, 85)]],
         jaw=[(60, 76), (65, 79)], trim=[(44, 15), (21, 29), (76, 23)]),
     'swordsman': dict(
-        style='sweep', head=(57, 29), body=(58, 52),
+        style='sweep', gait=(23, 6), head=(57, 29), body=(58, 52),
         legs=[[(47, 62), (33, 76), (23, 96)], [(65, 65), (77, 78), (88, 96)]],
         arms=[[(46, 38), (35, 45), (43, 46)], [(76, 37), (78, 49), (56, 51)]],
         prop=(0, [(4, 3), (13, 13), (30, 32), (25, 47), (49, 43), (53, 53)], [1])),
     'archer': dict(
-        style='bow', head=(47, 26), body=(51, 55),
+        style='bow', gait=(22, 6), head=(47, 26), body=(51, 55),
         legs=[[(38, 67), (29, 80), (20, 96)], [(57, 66), (61, 80), (67, 97)]],
         arms=[[(31, 39), (40, 51), (49, 57)], [(59, 39), (66, 48), (58, 54)]],
         prop=(1, [(6, 75), (24, 66), (73, 45), (86, 24), (97, 20)], []),
         trim=[(25, 63), (38, 80), (74, 78)]),
     'hex': dict(
-        style='cast', head=(44, 32), body=(49, 59),
+        style='cast', gait=(21, 6), head=(44, 32), body=(49, 59),
         legs=[[(40, 70), (33, 84), (26, 97)], [(57, 71), (61, 85), (65, 96)]],
         arms=[[(30, 45), (27, 57), (42, 59)], [(56, 41), (63, 47), (59, 39)]],
         prop=(1, [(7, 88), (30, 67), (77, 17), (89, 10), (94, 2), (97, 16)], []),
-        trim=[(17, 64), (53, 82), (75, 81)]),
+        trim=[(17, 64), (53, 82), (75, 81)], walk_trim=[(17, 64), (75, 81)]),
     'briar': dict(
         style='pounce', head=(55, 37), body=(51, 57),
         legs=[[(42, 64), (37, 79), (31, 94)], [(62, 65), (67, 81), (68, 96)]],
@@ -111,6 +111,16 @@ def sample(keys, index):
     return keys[-1][1]
 
 
+def step_offset(stride, height, t, side):
+    # During stance the foot cancels the actor's travel along the road.
+    stance = .60
+    if t < stance:
+        return [0, stride * (stance / 2 - t)]
+    swing = (t - stance) / (1 - stance)
+    lift = math.sin(math.pi * swing)
+    return [side * 2 * lift, stride * stance * (swing - .5) - height * lift]
+
+
 def pose(rig, clip, frame):
     gait = 2 * math.pi * frame / CLIPS[clip]
     lean = weight = lift = effort = angle = 0
@@ -122,6 +132,9 @@ def pose(rig, clip, frame):
         lift = 2.1 * math.cos(2 * gait)
         lean = math.sin(gait) * 2.2
         weight = 2.6
+        if 'gait' in rig:
+            lift *= 1.55
+            lean *= 1.65
     elif clip in ('attack', 'cast'):
         # Draw back, commit, hold the release for a frame, then settle.
         effort = sample([(0, 0), (5, -.78), (6, -1), (8, 1), (9, 1), (12, .36), (16, 0)], frame)
@@ -146,6 +159,7 @@ def controls(rig, box, clip, frame):
     xy = lambda coords: origin + np.asarray(coords, dtype=float) * size / 100
     delta = lambda x, y: np.array([x, y]) * size[1] / 100
     source, target = [], []
+    gait = rig.get('gait') if clip == 'walk' else None
 
     def pins(before, after):
         source.extend(np.atleast_2d(before))
@@ -159,21 +173,26 @@ def controls(rig, box, clip, frame):
     for coord in rig.get('jaw', []):
         point = xy(coord)
         pins(point, point + head_shift + delta(effort, max(effort, 0) * 5.5))
-    pins(body, body + delta(lean * .48, weight * .72 - lift * .4))
+    torso = delta(lean * .48, weight * .72 - lift * .4)
+    if gait:
+        torso = delta(lean * .68, weight - lift)
+    pins(body, body + torso)
 
     for i, leg in enumerate(rig['legs']):
         rest = xy(leg)
         # The visible hind paw and the opposite front paw land together.
-        step_offset = .5 if i in (1, 2) else 0
-        phase = 2 * math.pi * (frame / CLIPS[clip] + step_offset)
+        offset = .5 if i in (1, 2) else 0
+        t = (frame / CLIPS[clip] + offset) % 1
+        phase = 2 * math.pi * t
         root = rest[0] + delta(lean * .35, weight * .58 - lift * .3)
         foot = rest[-1].copy()
         if clip == 'walk':
-            if rig.get('glide'):
+            if gait:
+                foot += step_offset(*gait, t, -1 if i == 0 else 1)
+            elif rig.get('glide'):
                 foot += delta(math.sin(phase) * 1.7, math.sin(phase) * 1.3)
             else:
                 # The loaded foot moves back under the advancing body; the swing lifts and resets it.
-                t = (frame / CLIPS[clip] + step_offset) % 1
                 front = 7 if rig['style'] == 'pounce' else 6
                 stride = front * ((1 - 2 * t / .58) if t < .58 else (-1 + 2 * (t - .58) / .42))
                 up = 0 if t < .58 else 4.2 * math.sin(math.pi * (t - .58) / .42)
@@ -186,8 +205,8 @@ def controls(rig, box, clip, frame):
         pins(rest[-1] + sole, target[-1] + sole)
 
     arms = [xy(arm) for arm in rig.get('arms', [])]
-    shoulders = [arm[0] + delta(lean * .8, weight - lift * .75) for arm in arms]
-    grips = [arm[-1] + delta(lean, weight - lift) for arm in arms]
+    shoulders = [arm[0] + (torso if gait else delta(lean * .8, weight - lift * .75)) for arm in arms]
+    grips = [arm[-1] + (torso if gait else delta(lean, weight - lift)) for arm in arms]
     if clip in ('attack', 'cast'):
         for i, grip in enumerate(grips):
             sign = -1 if i == 0 else 1
@@ -215,7 +234,8 @@ def controls(rig, box, clip, frame):
         shield = xy(rig['shield'])
         pins(shield, swing(shield, arms[1][-1], grips[1] - arms[1][-1], -.35 * angle))
 
-    for i, coord in enumerate(rig.get('trim', [])):
+    trim = rig.get('trim', [])
+    for i, coord in enumerate(rig.get('walk_trim', trim) if gait else trim):
         point = xy(coord)
         sway = math.sin(2 * math.pi * frame / CLIPS[clip] - i * .45) if clip in ('idle', 'walk') else effort
         pins(point, point + delta(lean + 1.7 * sway, weight * .6 - lift + 1.6 * sway))
@@ -245,6 +265,16 @@ def area(points):
     return (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
 
 
+def make_mesh(rig, box, edge, clip):
+    pins, _ = controls(rig, box, clip, 0)
+    rest = np.concatenate([pins, edge])
+    assert len(np.unique(rest, axis=0)) == len(rest)
+    mesh = Delaunay(rest)
+    rest_area = area(rest[mesh.simplices])
+    assert np.min(abs(rest_area)) > 1e-8
+    return rest, mesh, rest_area
+
+
 def bake(name, rig, boss, review):
     path = ASSETS / ('foundry/sentinel.png' if name == 'foundry' else f'campaign/{name}.png')
     original = Image.open(path).convert('RGBA')
@@ -258,12 +288,7 @@ def bake(name, rig, boss, review):
     box = (x, y, x + art.width - 1, y + art.height - 1)
     edge = np.array([[0, 0], [width / 2, 0], [width - 1, 0], [width - 1, height / 2],
                      [width - 1, height - 1], [width / 2, height - 1], [0, height - 1], [0, height / 2]])
-    pins, _ = controls(rig, box, 'idle', 0)
-    rest = np.concatenate([pins, edge])
-    assert len(np.unique(rest, axis=0)) == len(rest), name
-    mesh = Delaunay(rest)
-    rest_area = area(rest[mesh.simplices])
-    assert np.min(abs(rest_area)) > 1e-8, name
+    bind = make_mesh(rig, box, edge, 'idle')
     frames = []
     starts = {}
     smallest = 1.
@@ -273,6 +298,9 @@ def bake(name, rig, boss, review):
             starts[clip] = starts['attack']
             continue
         starts[clip] = [len(frames), count]
+        rest, mesh, rest_area = make_mesh(rig, box, edge, 'walk') if clip == 'walk' and 'walk_trim' in rig else bind
+        gait = rig.get('gait') if clip == 'walk' else None
+        foot_y = []
         for frame in range(count):
             _, moved = controls(rig, box, clip, frame)
             pose_points = np.concatenate([moved, edge])
@@ -282,12 +310,17 @@ def bake(name, rig, boss, review):
                 intensity *= .85
                 pose_points = rest + intensity * (np.concatenate([moved, edge]) - rest)
             smallest = min(smallest, intensity)
+            if gait:
+                first_foot = 6 + len(rig.get('jaw', []))
+                foot_y.append(pose_points[first_foot:first_foot + 4 * len(rig['legs']):4, 1])
             if clip == 'attack' and frame == CONTACT:
                 pins_at_contact = pose_points
             image = warp(blank, mesh, rest, pose_points) if np.max(abs(rest - pose_points)) > .001 else blank
             if clip == 'fall':
                 image = image.rotate(-12 * (frame / (count - 1)) ** 1.4, center=(width / 2, box[3]))
             frames.append(image)
+        if gait:
+            assert np.all(np.ptp(foot_y, axis=0) >= .45 * gait[0]), f'{name}: walk cycle lost its stride'
     assert all(frame.getbbox() and frame.getbbox()[0] > 0 and frame.getbbox()[2] < width
                and frame.getbbox()[1] > 0 and frame.getbbox()[3] < height for frame in frames), name
     for first, length in starts.values():
@@ -313,7 +346,7 @@ def bake(name, rig, boss, review):
         colored[0].save(review / f'{name}.gif', save_all=True, append_images=colored[1:], duration=78, loop=0, disposal=2)
     print(f'{name}: {len(frames)} frames, smallest safe pose {smallest:.2f}')
     info = dict(width=width, height=height, originY=(y + art.height * (.65 if boss else .5)) / height,
-                stride=(34 if boss else 20), clips=starts)
+                stride=(34 if boss else rig['gait'][0]), clips=starts)
     if rig['style'] == 'bow':
         hand = pins_at_contact[3 + 1 + len(rig['legs']) * 4 + len(rig['prop'][1]) + 5]
         info['release'] = [round(hand[0] - width / 2, 2), round(hand[1] - info['originY'] * height, 2)]

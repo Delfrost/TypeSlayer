@@ -44,7 +44,7 @@ export class AnimatedActor extends Phaser.GameObjects.Sprite {
     const [, count] = this.motionData.clips.walk;
     const step = Math.floor(this.distance * count / this.motionData.stride);
     this.motion = { clip: 'walk' };
-    this.showPose('walk', this.scene.reducedEffects ? 0 : ((step % count) + count) % count);
+    this.showPose('walk', ((step % count) + count) % count);
   }
 
   windUp(clip, windup, onRelease, onRecovery) {
