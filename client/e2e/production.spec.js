@@ -274,6 +274,7 @@ test('the chapter menu opens each road and the Crossing plays independently', as
   await expect(vitals).not.toContainText('Ward active', { timeout: 25000 });
   await expect(vitals).toContainText('2 lives', { timeout: 25000 });
   await expect(health).toHaveAttribute('value', '6');
+  await expect(page.locator('.box-retreating')).toBeVisible();
 
   const boss = page.getByRole('textbox', { name: 'Type the boss sentence' });
   const prompt = page.locator('.boss-char-remaining');

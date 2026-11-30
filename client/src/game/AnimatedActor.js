@@ -67,6 +67,12 @@ export class AnimatedActor extends Phaser.GameObjects.Sprite {
     return { x: this.x + x, y: this.y + y };
   }
 
+  get recoveryRemaining() {
+    const { clip, elapsed, windup } = this.motion;
+    if (windup) return Math.max(0, windup + RECOVERY_MS - elapsed);
+    return clip === 'hit' ? Math.max(0, HIT_POSE_MS - elapsed) : 0;
+  }
+
   preUpdate(time, delta) {
     super.preUpdate(time, delta);
     const motion = this.motion;

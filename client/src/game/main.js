@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { levelData } from './level-data.js';
 import { BackgroundManager } from './BackgroundManager.js';
 import { Enemy } from './Enemy.js';
-import { AnimatedActor, FALL_MS, HIT_POSE_MS } from './AnimatedActor.js';
+import { AnimatedActor, FALL_MS } from './AnimatedActor.js';
 import { Player, BOW_FIRST_FRAME, BOW_LAST_FRAME, BOW_FRAME_RATE } from './Player.js';
 import { FxManager } from './FxManager.js'; 
 import { ACTIVE_WPM_VERSION, TypingSpeed } from './TypingSpeed.js';
@@ -553,6 +553,7 @@ spawnHealerAlly() {
 
   enemyAttack(enemy, attackType, onComplete, damage = HIT_DAMAGE[attackType]) {
     const isBow = attackType === 'bow';
+    const isBoss = enemy.getData('isBoss');
     const targetX = this.player.x;
     const targetY = this.player.y - 10;
     const canStrike = () => enemy.active && !enemy.getData('matched') && !this.gameState.gameOver;
@@ -568,13 +569,14 @@ spawnHealerAlly() {
       if (attackType === 'hex') this.fxManager.playElement('mana-burst', targetX, targetY, { scale: 0.55 });
       this.playImpactSpark(targetX, targetY, angle, isBow, this.gameState.shield ? 0xffe18a : 0xff8266);
       this.takeEnemyHit(targetX, targetY, damage);
-      if (enemy.active && !enemy.getData('isBoss') && !isBow && onComplete) {
+      if (enemy.active && !isBoss && !isBow && onComplete) {
         enemy.setData('matched', true);
         enemy.hideLabels();
         this.syncWordsToBridge();
       }
       landed = true;
-      finish();
+      if (isBoss) onComplete?.();
+      else finish();
     };
     const windup = isBow ? 360 : 500;
     enemy.windUp('attack', windup, () => {
@@ -583,7 +585,7 @@ spawnHealerAlly() {
         const origin = enemy.arrowOrigin();
         this.fireArrow(origin.x, origin.y, targetX, targetY, hit, 0xffac74);
       } else hit();
-    }, () => {
+    }, isBoss ? undefined : () => {
       recovered = true;
       finish();
     });
@@ -640,7 +642,6 @@ spawnHealerAlly() {
       boss.setData('threatFx', []);
       combatAudio.cue(phase.weapon === 'frost' ? 'frost' : 'storm');
       this.takeEnemyHit(x, y, HIT_DAMAGE.boss);
-    }, () => {
       onComplete();
     });
   }
@@ -653,7 +654,7 @@ spawnHealerAlly() {
     this.tweens.add({
       targets: position,
       y: 218,
-      delay: boss.motion.clip === 'hit' ? HIT_POSE_MS : 0,
+      delay: boss.recoveryRemaining,
       duration: 850,
       ease: 'Quad.easeOut',
       onUpdate: () => {
