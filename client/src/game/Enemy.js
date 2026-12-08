@@ -1,25 +1,14 @@
 import Phaser from "phaser";
-
-// Base walking speeds in pixels per second calibrated to 9-frame LPC walk cycle (30px/cycle)
-const SPEED_BY_KEY = {
-  minion: 42,
-  warrior: 36,
-  mage: 30,
-  demon: 26,
-  boss: 20
-};
+import { AnimatedActor } from './AnimatedActor.js';
 
 /**
  * Represents a single enemy in the game.
  * Walks stone paths at physically matched speeds with progressive letter reveal.
  */
-export class Enemy extends Phaser.GameObjects.Sprite {
+export class Enemy extends AnimatedActor {
   constructor(scene, path, enemyType, word) {
     const startPoint = path.getStartPoint();
-    super(scene, startPoint.x, startPoint.y, 'villain');
-
-    this.setOrigin(0.5);
-    this.setScale(enemyType.scale || 1.0);
+    super(scene, startPoint.x, startPoint.y, enemyType.key);
 
     this.scene = scene;
     this.path = path;
@@ -33,8 +22,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.setData({
       id: this.id,
       word: this.word,
-      hp: this.enemyType.hp,
-      maxHp: this.enemyType.hp,
+      hp: 1,
+      maxHp: 1,
       type: this.enemyType.name,
       points: this.enemyType.points,
       color: this.enemyType.color,
@@ -46,6 +35,9 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     });
 
     this.createWordText();
+    this.healthTrack = scene.add.rectangle(this.x, this.y - 24, 32, 4, 0x111620).setDepth(5);
+    this.healthFill = scene.add.rectangle(this.x - 16, this.y - 24, 32, 2, Phaser.Display.Color.HexStringToColor(enemyType.color).color)
+      .setOrigin(0, 0.5).setDepth(6);
 
     scene.add.existing(this);
     scene.enemyGroup.add(this);
@@ -105,43 +97,49 @@ export class Enemy extends Phaser.GameObjects.Sprite {
    */
   startFollow(onCompleteCallback) {
     const pathLength = this.path.getLength();
-    const speedKey = this.enemyType.key || 'minion';
-    const baseSpeed = SPEED_BY_KEY[speedKey] || 32;
-
-    // Movement duration (ms)
-    const duration = (pathLength / baseSpeed) * 1000;
-
-    // Footfall sync: 1 LPC cycle (9 frames) covers ~30px -> frameRate = speed * 0.3
-    const frameRate = Math.max(5, Math.round(baseSpeed * 0.3));
-    this.play({ key: 'villain-walk-down', frameRate, repeat: -1 });
+    const end = this.enemyType.range ?? 1;
+    const duration = (pathLength * end / this.enemyType.speed) * 1000;
 
     const tween = this.scene.tweens.add({
       targets: { t: 0 },
-      t: 1,
+      t: end,
       duration: duration,
       ease: 'Linear',
       onUpdate: (tw) => {
         const t = tw.targets[0].t;
         const position = this.path.getPoint(t);
-        this.setPosition(position.x, position.y);
-        this.wordText.setPosition(position.x, position.y - 40);
-        this.updateWordReveal(t);
+        this.moveAlong(position.x, position.y);
+        this.wordText.setPosition(position.x, this.y - 40);
+        this.healthTrack.setPosition(position.x, this.y - 24);
+        this.healthFill.setPosition(position.x - 16, this.y - 24);
+        this.updateWordReveal(t / end);
       },
-      onComplete: () => onCompleteCallback(this)
+      onComplete: () => {
+        this.idle();
+        onCompleteCallback(this);
+      }
     });
 
     if (this.scene.gameState.timeSlowActive) {
       tween.setTimeScale(0.5);
-      this.anims.timeScale = 0.5;
     }
 
     this.setData('tween', tween);
   }
 
   destroy(fromScene) {
-    if (this.wordText) {
-      this.wordText.destroy();
-    }
+    if (!this.scene) return;
+    this.getData('shotTimer')?.remove();
+    this.getData('tween')?.stop();
+    this.wordText?.destroy();
+    this.healthTrack?.destroy();
+    this.healthFill?.destroy();
     super.destroy(fromScene);
+  }
+
+  hideLabels() {
+    this.wordText.setVisible(false);
+    this.healthTrack.setVisible(false);
+    this.healthFill.setVisible(false);
   }
 }

@@ -1,123 +1,108 @@
-import Phaser from "phaser";
+import Phaser from 'phaser';
 
 export const BOW_FIRST_FRAME = 288;
 export const BOW_RELEASE_FRAME = 297;
 export const BOW_LAST_FRAME = 300;
 export const BOW_FRAME_RATE = 38;
-export const ATTACK_CONTACT_MS = {
-  bow: (BOW_RELEASE_FRAME - BOW_FIRST_FRAME) * 1000 / BOW_FRAME_RATE,
-  slash: 100
+const WALK_FIRST_FRAME = 192;
+const WALK_FRAMES = 9;
+const WALK_STRIDE = 54;
+
+const clips = {
+  slash: { key: 'slash-up', release: 290, contactMs: 100 },
+  bow: {
+    key: 'bow-shoot-up', release: BOW_RELEASE_FRAME,
+    contactMs: (BOW_RELEASE_FRAME - BOW_FIRST_FRAME) * 1000 / BOW_FRAME_RATE
+  },
+  cast: { key: 'cast-up', release: 4, contactMs: 4 * 1000 / 15 }
 };
 
 export class Player extends Phaser.GameObjects.Sprite {
   constructor(scene, x, y) {
     super(scene, x, y, 'player-sword');
-    
-    this.scene = scene;
     this.setScale(1.5);
-    this.setDepth(10); 
-    
+    this.setDepth(10);
     scene.add.existing(this);
-    
-    // Set to idle stance (first frame of walk-up = facing up)
-    this.setFrame(192); // Row 8, col 0 of player-sword.png (walk-up idle)
-    
-    this.currentWeapon = 'sword'; 
-    this.slashRadius = 250; 
+    this.stance();
+    this.slashRadius = 250;
+    this.pendingMoves = [];
+    this.move = null;
+    this.on('animationupdate', (animation, frame) => this.releaseMove(animation.key, Number(frame.textureFrame)));
+    this.on('animationcomplete', animation => {
+      if (this.move?.clip.key !== animation.key) return;
+      this.releaseMove(animation.key, Infinity);
+      this.move = null;
+      this.stance();
+      this.startNextMove();
+    });
+  }
+
+  stance() {
+    this.setTexture('player-sword', WALK_FIRST_FRAME);
+  }
+
+  walkTo(y, duration, onComplete, exit = false) {
+    const start = this.y;
+    this.stance();
+    this.scene.tweens.add({
+      targets: this, y, duration, ease: 'Linear',
+      onUpdate: tween => {
+        const step = Math.floor(Math.abs(this.y - start) * WALK_FRAMES / WALK_STRIDE);
+        this.setFrame(WALK_FIRST_FRAME + (step % WALK_FRAMES));
+        if (exit) this.setAlpha(1 - Math.max(0, (tween.progress - 0.58) / 0.42));
+      },
+      onComplete: () => {
+        this.stance();
+        onComplete?.();
+      }
+    });
   }
 
   playIntroSequence(onComplete) {
-    this.setPosition(400, 700); 
-    this.play('walk-up');
-    
-    this.scene.tweens.add({
-      targets: this,
-      y: 520,
-      duration: 2000,
-      ease: 'Linear',
-      onComplete: () => {
-        this.stop(); 
-        // Return to sword idle stance
-        this.setTexture('player-sword');
-        this.setFrame(192);
-        if (onComplete) onComplete();
-      }
-    });
+    this.setPosition(400, 700);
+    this.walkTo(520, 2000, onComplete);
   }
 
-  /**
-   * Plays a level transition: player walks off the top of the screen,
-   * then walks back in from the bottom to their battle position.
-   * @param {function} onExitComplete Called when the player has walked off-screen (time to change bg)
-   * @param {function} onEntryComplete Called when the player is back in position
-   */
   playLevelTransition(onExitComplete, onEntryComplete) {
-    // Ensure we're on the sword texture for walking
-    this.setTexture('player-sword');
-    // Phase 1: Walk off the top of the screen
-    this.play('walk-up');
-    
-    this.scene.tweens.add({
-      targets: this,
-      y: -80,
-      duration: 1200,
-      ease: 'Linear',
-      onComplete: () => {
-        this.stop();
-        // Signal that the player is off-screen — time to change background
-        if (onExitComplete) onExitComplete();
-
-        // Phase 2: Reposition at bottom and walk back up
-        this.setPosition(400, 700);
-        this.play('walk-up');
-        
-        this.scene.tweens.add({
-          targets: this,
-          y: 520,
-          duration: 1500,
-          ease: 'Linear',
-          onComplete: () => {
-            this.stop();
-            this.setFrame(192); // Idle stance
-            if (onEntryComplete) onEntryComplete();
-          }
-        });
-      }
-    });
+    this.walkTo(388, 1200, () => {
+      onExitComplete?.();
+      this.setPosition(400, 650).setAlpha(1);
+      this.walkTo(520, 1500, onEntryComplete);
+    }, true);
   }
 
-  attack(targetX, targetY) {
-    const dist = Phaser.Math.Distance.Between(this.x, this.y, targetX, targetY);
+  attack(targetX, targetY, onRelease) {
+    const distance = Phaser.Math.Distance.Between(this.x, this.y, targetX, targetY);
+    const weapon = distance < this.slashRadius ? 'slash' : 'bow';
+    this.perform(weapon, onRelease && (() => onRelease(weapon)));
+    return weapon;
+  }
 
-    // If close -> Slash with sword. If far -> Shoot bow.
-    if (dist < this.slashRadius) {
-      this.slash();
-      return 'slash';
-    } else {
-      this.shootBow();
-      return 'bow';
+  perform(weapon, onRelease, { contactMs, onStart } = {}) {
+    const clip = clips[weapon];
+    const plain = !onStart && !contactMs;
+    const last = this.pendingMoves.at(-1) ?? this.move;
+    if (plain && last?.plain && last.clip === clip && !last.released && onRelease) {
+      last.callbacks.push(onRelease);
+      return;
     }
+    this.pendingMoves.push({ clip, callbacks: onRelease ? [onRelease] : [], plain, contactMs, onStart });
+    this.startNextMove();
   }
 
-  slash() {
-    // Ensure we're on the sword texture for the slash animation
-    this.setTexture('player-sword');
-    this.play('slash-up', true);
-    this.once('animationcomplete', () => {
-      // Return to sword idle stance
-      this.setTexture('player-sword');
-      this.setFrame(192);
-    });
+  startNextMove() {
+    if (this.move || !this.pendingMoves.length || this.scene.gameState?.gameOver) return;
+    this.move = this.pendingMoves.shift();
+    const { clip, contactMs, onStart } = this.move;
+    onStart?.();
+    this.play({ key: clip.key, timeScale: contactMs ? clip.contactMs / contactMs : 1 });
   }
 
-  shootBow() {
-    // Switch to bow texture for the bow animation
-    this.setTexture('player-bow');
-    this.play('bow-shoot-up', true);
-    this.once('animationcomplete', () => {
-      // Return to sword idle stance after shooting
-      this.setTexture('player-sword');
-      this.setFrame(192);
-    });
+  releaseMove(animation, frame) {
+    const move = this.move;
+    if (!move || animation !== move.clip.key || frame < move.clip.release || move.released) return;
+    move.released = true;
+    this.anims.timeScale = 1;
+    for (const callback of move.callbacks) callback();
   }
 }

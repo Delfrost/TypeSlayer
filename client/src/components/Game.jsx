@@ -2,12 +2,17 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { initializeGame, destroyGame } from "../game/main.js";
 import { useAuth } from "../context/AuthContext";
 import { combatAudio } from "../game/CombatAudio";
-import { campaignStory, campaignEnding } from '../game/campaignStory';
+import { campaignEnding } from '../game/campaignStory';
+import { foundry } from '../game/foundry';
+import { LIFE_HEALTH, roadAt, roads } from '../game/roads';
+import FoundryCinematic from './FoundryCinematic';
 
-const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatus }) => {
+const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLevel, saveStatus }) => {
   const gameRef = useRef(null);
   const inputRef = useRef(null);
   const bridgeRef = useRef({});
+  const cinematicContinuation = useRef(null);
+  const skipCinematics = useRef(false);
 
   // Layout preference: 'left' = Game Left / Typing Right, 'right' = Game Right / Typing Left
   const [layoutSide, setLayoutSide] = useState(() => {
@@ -20,18 +25,23 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
 
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState(null);
-  const [story, setStory] = useState(() => practiceLevel ? '' : campaignStory[0].arrival);
+  const [road, setRoad] = useState(() => roadAt(practiceLevel ?? chapterLevel ?? 1));
+  const [story, setStory] = useState(() => practiceLevel ? '' : road.arrival);
+  const [shot, setShot] = useState(() => practiceLevel ? null : { id: 'arrival', content: road.shots.arrival });
+  const [weapons, setWeapons] = useState({ streak: 0 });
+  const [vitals, setVitals] = useState({ lives: 3, health: LIFE_HEALTH, relics: 0, shield: false });
   const [activeWords, setActiveWords] = useState([]);
   const [bossState, setBossState] = useState({ active: false, sentence: '', typedCount: 0, retreating: false });
   const [bossError, setBossError] = useState(false);
   const [currentInput, setCurrentInput] = useState('');
   const { user } = useAuth();
 
+  const stopped = paused || blocked || Boolean(shot);
   useEffect(() => {
-    bridgeRef.current.paused = paused || blocked;
-    bridgeRef.current.setPaused?.(paused || blocked);
-    combatAudio.setPaused(paused || blocked);
-  }, [paused, blocked]);
+    bridgeRef.current.paused = stopped;
+    bridgeRef.current.setPaused?.(stopped);
+    combatAudio.setPaused(stopped);
+  }, [stopped]);
   useEffect(() => {
     const hide = () => { if (document.hidden) setPaused(true); };
     document.addEventListener('visibilitychange', hide);
@@ -41,9 +51,24 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
   completionRef.current = onComplete;
   const focusInput = useCallback(() => {
     if (inputRef.current) {
-      inputRef.current.focus();
+      inputRef.current.focus({ preventScroll: true });
     }
   }, []);
+
+  useEffect(() => {
+    if (stopped || result) return;
+    const frame = requestAnimationFrame(focusInput);
+    return () => cancelAnimationFrame(frame);
+  }, [stopped, result, bossState.active, focusInput]);
+
+  const continueFromCinematic = (skip = false) => {
+    if (skip) skipCinematics.current = true;
+    const resume = cinematicContinuation.current;
+    cinematicContinuation.current = null;
+    setShot(null);
+    if (!paused && !blocked) combatAudio.setPaused(false);
+    resume?.();
+  };
 
   const toggleLayout = (e) => {
     e.stopPropagation();
@@ -69,15 +94,26 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
             setCurrentInput('');
           }
         },
-        onStoryUpdate: setStory
+        onStoryUpdate: setStory,
+        onWeaponUpdate: setWeapons,
+        onHealthUpdate: setVitals,
+        onRoadUpdate: setRoad,
+        onCinematic: (id, content, resume) => {
+          if (skipCinematics.current) {
+            resume();
+            return;
+          }
+          bridgeRef.current.setPaused?.(true);
+          cinematicContinuation.current = resume;
+          setShot({ id, content });
+        }
       });
 
       initializeGame(gameRef.current, (data, victory) => {
         setResult({ ...data, victory });
         if (data.gameMode === 'normal') completionRef.current(data);
-      }, bridgeRef.current, { practiceLevel });
+      }, bridgeRef.current, { practiceLevel, chapterLevel });
       combatAudio.startMusic();
-      focusInput();
     }
 
     return () => {
@@ -85,12 +121,12 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
       combatAudio.setPaused(false);
       destroyGame();
     };
-  }, [focusInput, practiceLevel]);
+  }, [practiceLevel, chapterLevel]);
 
   // Keep input focused automatically on any typing action
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
-      if (paused || blocked || result || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (stopped || result || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target.tagName === 'BUTTON') return;
       if (e.target.tagName === 'INPUT' && e.target !== inputRef.current) return;
       if (e.target.tagName === 'TEXTAREA') return;
@@ -100,11 +136,11 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [paused, blocked, result]);
+  }, [stopped, result]);
 
   // Regular typing: Instant auto-slay on complete match
   const handleInputChange = (e) => {
-    if (paused || blocked || bossState.active || result) return;
+    if (stopped || bossState.active || result) return;
     const inserted = e.nativeEvent.data || '';
     bridgeRef.current.recordInput?.(inserted, e.target.value);
     const val = e.target.value;
@@ -121,7 +157,7 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
 
   // Boss mode typing: character-by-character live progress with backspace support
   const handleKeyDown = (e) => {
-    if (paused || blocked || result) return;
+    if (stopped || result) return;
     if (bossState.active) {
       if (e.key === 'Backspace') {
         e.preventDefault();
@@ -152,29 +188,42 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
     catch { /* The current result still shows the best recorded WPM. */ }
   }, [bestKey, result]);
 
+  const foundryChapter = chapterLevel === foundry.level;
+  const linkedCounts = new Map();
+  for (const item of activeWords) {
+    if (!item.isAlly) linkedCounts.set(item.word, (linkedCounts.get(item.word) ?? 0) + 1);
+  }
   return (
     <div><div className="game-controls" aria-label="Game controls">
-      {!result && <button className="pause-control" type="button" aria-pressed={paused} onClick={() => setPaused(!paused)}>{paused ? 'Resume quest' : 'Pause'}</button>}
+      {!result && !shot && <button className="pause-control" type="button" aria-pressed={paused} onClick={() => setPaused(!paused)}>{paused ? 'Resume quest' : 'Pause'}</button>}
       <button type="button" onClick={onRestart}>{result ? 'Play again' : 'New run'}</button>
       <button type="button" onClick={onHome}>Home</button>
-      <span role="status" className="save-status">{result && !practiceLevel ? saveStatus : (paused && !result ? 'Quest paused' : '')}</span>
+      <span role="status" className="save-status">{result?.gameMode === 'normal' ? saveStatus : (paused && !result && !shot ? 'Quest paused' : '')}</span>
     </div>
-    {!result && story && <p className="campaign-story" role="status">{story}</p>}
+    {!result && !shot && story && <p className="campaign-story" role="status">{story}</p>}
     {result && <section className="run-result" aria-labelledby="result-title">
       <h2 id="result-title" tabIndex={-1} ref={node => node?.focus()}>
-        {practiceLevel ? 'Practice complete' : (result.victory ? 'Delfrost saved' : 'Quest ended')}
+        {foundryChapter ? (result.victory ? 'The foundry is free' : 'The foundry fell') : practiceLevel ? 'Practice complete' : chapterLevel && result.victory ? 'Chapter complete' : result.victory ? 'Delfrost saved' : 'Quest ended'}
       </h2>
-      {!practiceLevel && <p>{result.victory ? campaignEnding.victory : campaignEnding.defeat}</p>}
+      {foundryChapter ? <p>{result.victory ? 'Elin’s name is free. The second bell is silent.' : 'The Sentinel still guards the bell. Return to try again.'}</p>
+        : !practiceLevel && <p>{result.victory
+          ? (chapterLevel ? `${road.boss} has fallen. The road lies open.` : 'The names are home, Elin is free and both bells are silent.')
+          : campaignEnding.defeat}</p>}
       <dl>
-        <div><dt>Road</dt><dd>{result.levelReached} / 5</dd></div>
+        {!chapterLevel && <div><dt>Road</dt><dd>{result.levelReached} / {roads.length}</dd></div>}
         <div><dt>Score</dt><dd>{result.score.toLocaleString()}</dd></div>
         <div><dt>Active WPM</dt><dd>{result.wpm}</dd></div>
         <div><dt>Accuracy</dt><dd>{result.accuracy}%</dd></div>
+        {!practiceLevel && <div><dt>Relics collected</dt><dd>{result.gameStats.relicsCollected}</dd></div>}
         <div><dt>Bosses defeated</dt><dd>{result.gameStats.bossesDefeated}</dd></div>
-        {!practiceLevel && <div><dt>Personal best WPM</dt><dd>{personalBest}</dd></div>}
+        {result.gameMode === 'normal' && <div><dt>Personal best WPM</dt><dd>{personalBest}</dd></div>}
       </dl>
     </section>}
-    <div hidden={!!result} className={`game-split-layout layout-${layoutSide}`}>
+    <div className="battle-view">
+    {shot && <FoundryCinematic key={`${road.id}-${shot.id}`} shotId={shot.id} shot={shot.content} reduced={combatAudio.preferences.reducedEffects} blocked={blocked}
+      onContinue={() => continueFromCinematic()} onSkip={() => continueFromCinematic(true)} />}
+    <div hidden={!!result} aria-hidden={shot ? true : undefined}
+      className={`game-split-layout foundry-battle layout-${layoutSide}${shot ? ' foundry-behind-cinematic' : ''}`}>
       {/* Game Canvas Panel (800x600) */}
       <div className="game-canvas-panel">
         <div 
@@ -204,13 +253,29 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
           </button>
         </div>
 
+        {!practiceLevel && <div className="road-vitals">
+          <div><strong>{vitals.lives} {vitals.lives === 1 ? 'life' : 'lives'}</strong><span>{vitals.health}/{LIFE_HEALTH} health</span></div>
+          <progress aria-label="Current life health" value={vitals.health} max={LIFE_HEALTH} />
+          <div><span>{vitals.shield ? 'Ward active' : ''}</span><span>Relics {vitals.relics}</span></div>
+        </div>}
+        {!practiceLevel && !bossState.active && <div className="foundry-combo" aria-label="Weapon combos">
+          <div className="foundry-combo-title"><strong>Weapon streak</strong><span role="status">{weapons.streak}{weapons.move && ` · ${weapons.move}`}</span></div>
+          <div className="foundry-weapons">
+            {road.weapons.map(weapon => <div className="foundry-weapon" data-active={weapons.move === weapon.name} key={weapon.id}>
+              {weapon.image && <img src={weapon.image} alt="" width="28" height="28" />}
+              <div><strong>{weapon.combo} · {weapon.name}</strong><small>{weapon.effect}</small></div>
+            </div>)}
+          </div>
+          <small>Type consecutive enemy words without a typo or taking damage.</small>
+        </div>}
+
         {/* Console Content: Boss Mode vs Minion Mode */}
         {bossState.active ? (
           <div className="console-boss-card">
             <div className="boss-alert-header">
               <span className="boss-flame"></span>
               <span className="boss-heading">
-                {bossState.retreating ? 'BOSS RETREATING' : 'DARK LORD APPROACHES'}
+                {bossState.retreating ? 'BOSS RETREATING' : (bossState.name || 'DARK LORD APPROACHES')}
               </span>
               <span className="boss-flame"></span>
             </div>
@@ -218,8 +283,12 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
             <div className="boss-instruction">
               {bossState.retreating 
                 ? 'Prepare for the next sentence.'
-                : `Type the sentence to strike the boss.${practiceLevel ? ' Take your time.' : ''}`}
+                : practiceLevel ? 'Type the sentence to strike the boss. Take your time.' : 'Finish the sentence before the boss strikes.'}
             </div>
+            {bossState.attack && <div className="foundry-boss-phase" data-charging={Boolean(bossState.charging)}>
+              <span role="status">{bossState.charging ? `${bossState.attack} incoming` : bossState.attack}</span><span>{bossState.hp} wards left</span>
+            </div>}
+            {bossState.maxHp && <progress className="boss-health" aria-label="Boss wards" value={bossState.hp} max={bossState.maxHp} />}
 
             <div className={`boss-sentence-box ${bossError ? 'box-error' : ''} ${bossState.retreating ? 'box-retreating' : ''}`}>
               <span className="boss-char-typed">{bossState.sentence.slice(0, bossState.typedCount)}</span>
@@ -247,7 +316,7 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
               aria-label="Type the boss sentence"
               className="game-typing-input-hidden"
               onKeyDown={handleKeyDown}
-              autoFocus
+              autoFocus={!stopped}
               readOnly
             />
           </div>
@@ -255,9 +324,9 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
           <div className="console-minions-card">
             <div className="minions-header-row">
               <span className="minions-count-label">
-                DEMONS ON PATH ({activeWords.length})
+                ENEMIES ({activeWords.filter(item => !item.isAlly).length})
               </span>
-              <span className="minions-closest-hint">Closest demon first!</span>
+              <span className="minions-closest-hint">Shared words hit together</span>
             </div>
 
             {/* Scrollable list of approaching words */}
@@ -278,22 +347,22 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
                     <div
                       key={item.id}
                       className={`minion-word-row ${isMatch ? 'row-matched' : ''} ${item.isAlly ? 'row-ally' : ''} ${isClosest ? 'row-closest' : ''}`}
+                      data-word={item.word} data-attack={item.attack} data-relic={item.relic?.name}
                       style={{ borderLeftColor: item.color || '#00ff88' }}
                     >
                       <div className="minion-row-left">
-                        <span className="minion-icon">{item.isAlly ? '' : ''}</span>
                         <div className="minion-word-text">
                           <span className="matched-chars">{item.word.slice(0, matchLen)}</span>
                           <span className="remaining-chars">{item.word.slice(matchLen)}</span>
                         </div>
+                        {item.relic && <small className="relic-description">{item.relic.name} · {item.relic.effect}</small>}
                       </div>
 
                       <div className="minion-row-right">
-                        {isClosest && !item.isAlly && (
-                          <span className="danger-tag">NEAREST</span>
-                        )}
+                        {item.relic && <img src={item.relic.icon} alt="" width="24" height="24" />}
+                        {!item.isAlly && <small className="enemy-kind">{item.type}{linkedCounts.get(item.word) > 1 && ` ×${linkedCounts.get(item.word)}`}</small>}
                         {item.isAlly && (
-                          <span className="ally-tag">ALLY</span>
+                          <span className="ally-tag">{item.relic ? 'RELIC' : 'ALLY'}</span>
                         )}
                       </div>
                     </div>
@@ -312,8 +381,8 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
                 value={currentInput}
                 onChange={handleInputChange}
                 onKeyDown={handleKeyDown}
-                placeholder="Type demon word to slay..."
-                autoFocus
+                placeholder="Type an enemy or relic word…"
+                autoFocus={!stopped}
                 autoComplete="off"
                 spellCheck="false"
               />
@@ -324,7 +393,7 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, saveStatu
           </div>
         )}
       </div>
-    </div></div>
+    </div></div></div>
   );
 };
 

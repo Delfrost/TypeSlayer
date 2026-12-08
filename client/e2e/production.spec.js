@@ -43,6 +43,7 @@ test('production browser starts the campaign with a keyboard and displays a fitt
   await page.getByRole('button', { name: 'Close dialog' }).press('Enter');
 
   await page.getByRole('button', { name: /Enter the forest/ }).press('Enter');
+  await page.getByRole('button', { name: 'Skip cinematics' }).press('Enter');
   const target = page.locator('.minion-word-text').first();
   await expect(target).toBeVisible({ timeout: 15000 });
   const field = await page.locator('.game-canvas-panel').boundingBox();
@@ -73,6 +74,7 @@ test('save retry survives a reload and an expired session', async ({ page }) => 
   await page.goto('/');
   await expect(page.getByRole('button', { name: account.username })).toBeVisible();
   await page.getByRole('button', { name: /Enter the forest/ }).press('Enter');
+  await page.getByRole('button', { name: 'Skip cinematics' }).press('Enter');
   await page.context().clearCookies();
   await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible({ timeout: 45000 });
   await page.reload();
@@ -135,7 +137,8 @@ test('only server-timed trial results enter the rankings', async ({ page }) => {
   expect(games).toHaveLength(1);
   expect(games[0]).toMatchObject({ gameMode: 'ranked_trial', wpmVersion: 3, level: 1 });
   const ordinary = await page.request.post('/api/games/session', {
-    data: { submissionId: randomUUID(), score: 9000000, levelReached: 5, wpm: 399, wpmVersion: 2, accuracy: 100, wordsTyped: 50, durationSeconds: 40 }
+    data: { submissionId: randomUUID(), score: 9000000, levelReached: 6, wpm: 399, wpmVersion: 2, accuracy: 100, wordsTyped: 50, durationSeconds: 40,
+      gameStats: { bossesDefeated: 6, relicsCollected: 6 } }
   });
   expect(ordinary.status()).toBe(201);
   const response = await page.request.get('/api/leaderboard/top-scores');
@@ -152,87 +155,136 @@ test('only server-timed trial results enter the rankings', async ({ page }) => {
   expect((await boardAfterDeletion.json()).leaderboard.some(row => row.username === username)).toBe(false);
 });
 
-test('the full campaign tells the story through all five roads and the ending', async ({ page }) => {
-  test.setTimeout(280000);
+test('the campaign plays all six story chapters, their bosses, and their relics in one run', async ({ page }) => {
+  test.setTimeout(310000);
   const errors = [];
-  const rejectedAssets = [];
+  const badAssets = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.on('requestfailed', request => {
-    if (request.url().includes('/assets/') && request.failure().errorText !== 'net::ERR_ABORTED') {
-      rejectedAssets.push(request.url());
-    }
-  });
-  const voiceRequests = [];
-  page.on('request', request => {
-    if (request.url().includes('/assets/voice/')) voiceRequests.push(request.url());
-  });
-  await page.addInitScript(() => {
-    window.campaignHud = {};
-    let random = 1715;
-    Math.random = () => {
-      random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
-      return random / 4294967296;
-    };
-    const fillText = CanvasRenderingContext2D.prototype.fillText;
-    CanvasRenderingContext2D.prototype.fillText = function (value, ...args) {
-      const match = String(value).match(/^(Road|Lives|Score): (\d+)$/);
-      if (match) window.campaignHud[match[1]] = Number(match[2]);
-      return fillText.call(this, value, ...args);
-    };
+  page.on('response', response => {
+    if (response.status() >= 400 && response.url().includes('/assets/')) badAssets.push(response.url());
   });
   await page.goto('/');
   await page.getByRole('button', { name: /Enter the forest/ }).press('Enter');
-  await expect(page.locator('.campaign-story')).toContainText('the village bell went silent');
+  const scene = page.locator('.foundry-cinematic');
   const normal = page.getByRole('textbox', { name: 'Type an enemy or ally word' });
   const boss = page.getByRole('textbox', { name: 'Type the boss sentence' });
   const result = page.locator('.run-result');
-  const endsAt = Date.now() + 260000;
-  let bossHits = 0;
-  let finalCounterattack = false;
-  const bossesInStory = new Set();
-  let road;
+  const arrivals = new Set();
+  const bosses = new Set();
+  const relics = new Set();
+  let strikes = 0;
 
-  while (Date.now() < endsAt && !await result.isVisible()) {
+  while (!await result.isVisible()) {
     expect(errors).toEqual([]);
-    const { word, line, retreating, hud, story } = await page.evaluate(() => ({
-      word: document.querySelector('.minion-word-text')?.textContent,
-      line: document.querySelector('.boss-char-remaining')?.textContent,
-      retreating: Boolean(document.querySelector('.box-retreating')),
-      hud: window.campaignHud,
-      story: document.querySelector('.campaign-story')?.textContent
-    }));
-    if (hud.Road !== road) {
-      road = hud.Road;
-      console.log('Campaign reached road', road);
-    }
-    if (line && !retreating) {
-      expect(line.endsWith('.')).toBe(false);
-      if (story) bossesInStory.add(story);
-      if (road === 5 && !finalCounterattack) {
-        await expect(page.locator('.box-retreating')).toBeVisible({ timeout: 26000 });
-        finalCounterattack = true;
-        continue;
+    if (await scene.isVisible()) {
+      const id = await scene.getAttribute('data-shot');
+      const title = await scene.getByRole('heading').textContent();
+      const image = scene.locator('img').first();
+      await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+      if (id === 'arrival') arrivals.add(title);
+      if (id === 'reveal') {
+        bosses.add(title);
+        const portrait = scene.locator('.shot-portrait');
+        if (await portrait.count()) await expect.poll(() => portrait.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
       }
+      await scene.getByRole('button').first().press('Enter');
+      await expect(scene.getByRole('heading', { name: title, exact: true })).toBeHidden();
+      continue;
+    }
+    const { word, relic, line } = await page.evaluate(() => {
+      const drop = document.querySelector('[data-relic]');
+      const enemy = document.querySelector('.minion-word-row:not(.row-ally)');
+      const pending = document.querySelector('.boss-char-remaining');
+      return {
+        word: (drop || enemy)?.dataset.word,
+        relic: drop?.dataset.relic,
+        line: pending?.textContent
+      };
+    });
+    if (line && await boss.isVisible()) {
       await boss.focus();
-      await page.keyboard.type(line, { delay: 42 });
-      bossHits++;
+      await page.keyboard.type(line, { delay: 10 });
+      strikes++;
     } else if (word && await normal.isVisible()) {
       await normal.press('Escape');
-      await normal.pressSequentially(word, { delay: 42 });
+      await normal.pressSequentially(word, { delay: 20 });
+      if (relic) relics.add(relic);
     } else {
       await page.waitForTimeout(125);
     }
   }
 
-  const hud = await page.evaluate(() => window.campaignHud);
-  await expect(page.getByRole('heading', { name: 'Delfrost saved' }), JSON.stringify({ hud, bossHits, errors })).toBeVisible();
-  expect(bossHits).toBe(18);
-  expect(finalCounterattack).toBe(true);
-  expect(bossesInStory.size).toBe(5);
-  await expect(result).toContainText('The bell rings once for every name in the ledger.');
-  expect(voiceRequests).toEqual([]);
+  await expect(result.getByRole('heading', { name: 'Delfrost saved' })).toBeVisible();
+  await expect(result).toContainText('6 / 6');
+  await expect(result.locator('dt', { hasText: 'Relics collected' }).locator('xpath=following-sibling::dd')).toHaveText('6');
+  expect(arrivals.size).toBe(6);
+  expect(bosses.size).toBe(6);
+  expect(relics.size).toBe(6);
+  expect(strikes).toBe(21);
   expect(errors).toEqual([]);
-  expect(rejectedAssets).toEqual([]);
+  expect(badAssets).toEqual([]);
+});
+
+test('the chapter menu opens each road and the Crossing plays independently', async ({ page }) => {
+  test.setTimeout(115000);
+  await page.goto('/');
+  const titles = [
+    'The Forest Road', 'The Iron Gate', 'The Ashen Court', 'The Bell Tower',
+    'The Frostbound Foundry', 'The Drowned Crossing'
+  ];
+  const menu = page.getByRole('dialog', { name: 'Story chapters' });
+  for (const title of titles) {
+    await page.getByRole('button', { name: 'Choose a chapter' }).click();
+    await menu.getByRole('button', { name: title, exact: false }).click();
+    await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible();
+    if (title === 'The Drowned Crossing') break;
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Enter chapter' }).press('Enter');
+  const archer = page.locator('[data-attack="bow"]').first();
+  await expect(archer).toContainText('Reed Archer', { timeout: 18000 });
+  const health = page.getByRole('progressbar', { name: 'Current life health' });
+  await expect(health).toHaveAttribute('value', '6');
+  await expect(health).toHaveAttribute('value', '4', { timeout: 23000 });
+  await expect(archer).toBeVisible();
+  await expect(page.locator('.road-vitals')).toContainText('3 lives');
+
+  await page.getByRole('button', { name: 'New run' }).click();
+  await page.getByRole('button', { name: 'Enter chapter' }).press('Enter');
+  const reveal = page.getByRole('button', { name: 'Face the boss' });
+  const normal = page.getByRole('textbox', { name: 'Type an enemy or ally word' });
+  const combo = page.locator('.foundry-combo-title [role="status"]');
+  const moves = new Set();
+  while (!await reveal.isVisible()) {
+    const relic = page.locator('[data-relic]');
+    const target = await relic.isVisible() ? relic : page.locator('.minion-word-row:not(.row-ally)').first();
+    if (!await target.isVisible()) {
+      await page.waitForTimeout(100);
+      continue;
+    }
+    await normal.pressSequentially(await target.getAttribute('data-word'), { delay: 16 });
+    const move = (await combo.textContent()).split(' · ')[1];
+    if (move) moves.add(move);
+  }
+  expect([...moves]).toEqual(['Frostblade', 'Cinder Axe', 'Bellstrike']);
+  await reveal.press('Enter');
+  const vitals = page.locator('.road-vitals');
+  await expect(vitals).toContainText('Relics 1');
+  await expect(vitals).toContainText('Ward active');
+  await expect(vitals).not.toContainText('Ward active', { timeout: 25000 });
+  await expect(vitals).toContainText('2 lives', { timeout: 25000 });
+  await expect(health).toHaveAttribute('value', '6');
+  await expect(page.locator('.box-retreating')).toBeVisible();
+
+  const boss = page.getByRole('textbox', { name: 'Type the boss sentence' });
+  const prompt = page.locator('.boss-char-remaining');
+  for (let ward = 3; ward > 0; ward--) {
+    await expect(prompt).not.toBeEmpty();
+    await boss.focus();
+    await page.keyboard.type(await prompt.textContent(), { delay: 24 });
+  }
+  await page.getByRole('button', { name: 'Finish chapter' }).press('Enter');
+  await expect(page.locator('.run-result')).toContainText('The Drowned Ferryman has fallen');
 });
 
 test('untimed boss practice and the audio controls work', async ({ page }) => {

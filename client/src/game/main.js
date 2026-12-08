@@ -2,12 +2,14 @@ import Phaser from "phaser";
 import { levelData } from './level-data.js';
 import { BackgroundManager } from './BackgroundManager.js';
 import { Enemy } from './Enemy.js';
-import { Player, BOW_FIRST_FRAME, BOW_LAST_FRAME, BOW_FRAME_RATE, ATTACK_CONTACT_MS } from './Player.js';
+import { AnimatedActor, FALL_MS } from './AnimatedActor.js';
+import { Player, BOW_FIRST_FRAME, BOW_LAST_FRAME, BOW_FRAME_RATE } from './Player.js';
 import { FxManager } from './FxManager.js'; 
 import { ACTIVE_WPM_VERSION, TypingSpeed } from './TypingSpeed.js';
 import { bossApproachMs, BOSS_HITS } from './bossPacing.js';
 import { combatAudio } from './CombatAudio.js';
-import { campaignStory } from './campaignStory.js';
+import { dawnShot, ENEMIES, HIT_DAMAGE, LIFE_HEALTH, nextHealth, roadAt, roads } from './roads.js';
+import { foundry } from './foundry.js';
 
 // Friendly ally words that give bonuses
 const allyWords = {
@@ -16,60 +18,6 @@ const allyWords = {
   3: ["guardian", "protector", "blessing", "enhancement", "miracle"],
   4: ["champion", "salvation", "empowerment", "divine", "transcend"],
   5: ["ascendant", "omnipotent", "legendary", "ultimate", "infinity"]
-};
-
-// Enemy types and their properties (slowed down speeds)
-const enemyTypes = {
-  minion: {
-    key: "minion",
-    name: "Shadow Minion",
-    hp: 1,
-    speed: 4000,
-    color: "#666666",
-    points: 10,
-    sprite: "👻",
-    scale: 0.8
-  },
-  warrior: {
-    key: "warrior",
-    name: "Dark Warrior",
-    hp: 2,
-    speed: 4500,
-    color: "#aa4444",
-    points: 25,
-    sprite: "⚔️",
-    scale: 0.9
-  },
-  mage: {
-    key: "mage",
-    name: "Evil Mage",
-    hp: 2,
-    speed: 5000,
-    color: "#4444aa",
-    points: 30,
-    sprite: "🔮",
-    scale: 0.9
-  },
-  demon: {
-    key: "demon",
-    name: "Demon",
-    hp: 3,
-    speed: 5500,
-    color: "#aa44aa",
-    points: 40,
-    sprite: "👹",
-    scale: 1.0
-  },
-  boss: {
-    key: "boss",
-    name: "Dark Lord",
-    hp: 2, // Base HP — overridden per level in spawnBoss()
-    speed: 14000, // Base speed — overridden per level in spawnBoss()
-    color: "#ff0088",
-    points: 100,
-    sprite: "👾",
-    scale: 1.2
-  }
 };
 
 // Ally character types
@@ -105,9 +53,12 @@ const allyTypes = {
 };
 
 class PlayScene extends Phaser.Scene {
-  constructor({ practiceLevel = null } = {}) {
+  constructor({ practiceLevel = null, chapterLevel = null } = {}) {
     super({ key: "PlayScene" });
     this.practiceLevel = practiceLevel;
+    this.chapterLevel = chapterLevel;
+    this.road = roadAt(practiceLevel ?? chapterLevel ?? 1);
+    this.reducedEffects = combatAudio.preferences.reducedEffects;
   }
 
   preload() {
@@ -123,16 +74,13 @@ class PlayScene extends Phaser.Scene {
         frameHeight: 64
     });
 
-    // Load villain sprite sheet — 13-column LPC sheet
-    this.load.spritesheet('villain', '/assets/villian.png', {
-        frameWidth: 64,
-        frameHeight: 64
-    });
-    this.load.image('enemy-bow-background', '/assets/enemy-bow-background.png');
-    this.load.image('enemy-bow-foreground', '/assets/enemy-bow-foreground.png');
-
     this.load.json('wordlist', '/words.json');
     this.load.json('sentenceParts', '/sentence_parts.json');
+    for (const road of roads) {
+      AnimatedActor.preload(this, road.id);
+      this.load.image(`relic-${road.level}`, road.relicIcon);
+    }
+    for (const { key } of Object.values(ENEMIES)) AnimatedActor.preload(this, key);
     BackgroundManager.preload(this);
     FxManager.preload(this);
   
@@ -153,7 +101,6 @@ class PlayScene extends Phaser.Scene {
       return; 
     }
     this.createArrowTexture();
-    this.createEnemyBowTexture();
 
     // --- PLAYER ANIMATIONS ---
     // player-sword.png: 24-column LPC spritesheet (64x64 frames)
@@ -161,9 +108,6 @@ class PlayScene extends Phaser.Scene {
     // Row 4-7: Thrust (Up/Left/Down/Right), 8 frames each
     // Row 8-11: Walk (Up/Left/Down/Right), 9 frames each
     // Row 12-15: Slash (Up/Left/Down/Right), 6 frames each
-
-    // 1. WALK UP (Row 8, frames 192-200)
-    this.anims.create({ key: 'walk-up', frames: this.anims.generateFrameNumbers('player-sword', { start: 192, end: 200 }), frameRate: 15, repeat: -1 });
 
     // 2. SWORD SLASH UP (Row 12, frames 288-293) — actual wide sword swing
     this.anims.create({ key: 'slash-up', frames: this.anims.generateFrameNumbers('player-sword', { start: 288, end: 293 }), frameRate: 20, repeat: 0 });
@@ -183,39 +127,16 @@ class PlayScene extends Phaser.Scene {
         repeat: 0
     });
 
-    // --- VILLAIN ANIMATIONS ---
-    // villian.png: 13-column LPC spritesheet (64x64 frames)
-    // Row 10: Walk Down (frames 130-138) — enemy walks toward player
-    this.anims.create({
-        key: 'villain-walk-down',
-        frames: this.anims.generateFrameNumbers('villain', { start: 130, end: 138 }),
-        frameRate: 8,
-        repeat: -1
-    });
-    // Row 14: Slash Down (frames 182-187) — villain attack animation
-    this.anims.create({
-        key: 'villain-slash-down',
-        frames: this.anims.generateFrameNumbers('villain', { start: 182, end: 187 }),
-        frameRate: 12,
-        repeat: 0
-    });
-    this.anims.create({
-        key: 'villain-shoot-down',
-        frames: this.anims.generateFrameNumbers('villain-bow', { start: 0, end: 12 }),
-        frameRate: BOW_FRAME_RATE,
-        repeat: 0
-    });
-
     this.submissionId = Phaser.Utils.String.UUID();
     this.typingSpeed = new TypingSpeed();
     // --- GAME STATE ---
     this.gameState = {
       score: 0,
-      level: this.practiceLevel ?? 1,
+      level: this.road.level,
       lives: 3,
+      health: LIFE_HEALTH,
       gameOver: false,
-      enemySpeed: 4000, 
-      spawnRate: 2500, 
+      spawnRate: this.road.spawnRate,
       wordsTyped: 0,
       correctWords: 0,
       alliesHelped: 0,
@@ -226,7 +147,11 @@ class PlayScene extends Phaser.Scene {
       currentInput: "",
       bossActive: false,
       enemiesKilled: 0,
-      enemiesPerBoss: 8,
+      enemiesPerBoss: this.road.kills,
+      packs: 0,
+      relicsCollected: 0,
+      relicDropped: false,
+      bossesDefeated: 0,
       comboMultiplier: 1,
       comboCount: 0,
       maxCombo: 0,
@@ -234,7 +159,8 @@ class PlayScene extends Phaser.Scene {
       timeSlowActive: false,
       allySpawnChance: 0.15,
       healerSpawnedThisLevel: false,
-      lastAllySpawnTime: 0 
+      lastAllySpawnTime: 0,
+      weaponStreak: 0
     };
 
     // --- MANAGERS ---
@@ -270,13 +196,15 @@ class PlayScene extends Phaser.Scene {
     // --- PLAYER & GAME START ---
     const slashRadius = 250; 
     this.rangeCircle = this.add.graphics();
-    this.rangeCircle.lineStyle(2, 0x00ff88, 0.3); 
-    this.rangeCircle.fillStyle(0x00ff88, 0.05); 
+    const rangeColor = 0x82cddd;
+    this.rangeCircle.lineStyle(2, rangeColor, 0.3);
+    this.rangeCircle.fillStyle(rangeColor, 0.025);
     this.rangeCircle.fillCircle(400, 520, slashRadius); 
     this.rangeCircle.strokeCircle(400, 520, slashRadius);
     this.rangeCircle.setDepth(1); 
 
     this.player = new Player(this, 400, 650); 
+    this.publishHealth();
 
     if (!this.practiceLevel) {
       this.startGame();
@@ -302,6 +230,7 @@ class PlayScene extends Phaser.Scene {
   }
 
   getWordsForLevel(level) {
+      if (level === foundry.level) return foundry.words;
       if (level >= 5) {
         return this.wordlist.expert;
       }
@@ -353,8 +282,8 @@ class PlayScene extends Phaser.Scene {
       return;
     }
 
-    // Spawn regular enemy with word
-    this.spawnRegularEnemy();
+    const remaining = this.gameState.enemiesPerBoss - this.gameState.enemiesKilled - this.enemyGroup.getLength();
+    if (remaining > 0) this.spawnEnemyPack(remaining);
   }
 
   checkAndSpawnBoss() {
@@ -371,7 +300,7 @@ class PlayScene extends Phaser.Scene {
       this.time.delayedCall(600, () => {
         this.bossSpawnPending = false;
         if (!this.gameState.bossActive && !this.gameState.gameOver) {
-          this.spawnBoss();
+          this.playShot('reveal', this.road.shots.reveal, () => this.spawnBoss());
         }
       });
     } else {
@@ -436,6 +365,7 @@ class PlayScene extends Phaser.Scene {
     ally.setData('isAlly', true);
 
     this.allyGroup.add(ally);
+  ally.once(Phaser.GameObjects.Events.DESTROY, () => allyWordText.destroy());
 
     // Animate ally movement (slower horizontal movement)
     const tween = this.tweens.add({
@@ -460,7 +390,7 @@ class PlayScene extends Phaser.Scene {
 
 spawnHealerAlly() {
   const allyType = allyTypes['healer'];
-  const currentWords = allyWords[Math.min(this.gameState.level, 5)] || allyWords[1];
+  const currentWords = allyWords[this.gameState.level] || allyWords[1];
   const word = Phaser.Utils.Array.GetRandom(currentWords);
 
   const startX = 850;
@@ -488,6 +418,7 @@ spawnHealerAlly() {
   });
 
   this.allyGroup.add(ally);
+  ally.once(Phaser.GameObjects.Events.DESTROY, () => allyWordText.destroy());
 
   const tween = this.tweens.add({
     targets: [ally, allyWordText],
@@ -507,277 +438,322 @@ spawnHealerAlly() {
 }
 
 // client/src/game/main.js -> in PlayScene
-spawnRegularEnemy() {
-  const enemyTypeNames = ['minion', 'warrior', 'mage', 'demon'];
-  const enemyTypeName = Phaser.Utils.Array.GetRandom(enemyTypeNames);
-  const enemyType = enemyTypes[enemyTypeName];
+  spawnEnemyPack(remaining) {
+    const { packs, level } = this.gameState;
+    const lanes = Phaser.Utils.Array.Shuffle([...levelData[level].paths]);
+    const pairEvery = level >= 4 ? 2 : 3;
+    const size = (packs + 1) % pairEvery === 0 ? (level >= 4 ? 3 : 2) : 1;
+    const activeWords = [...this.enemyGroup.getChildren(), ...this.allyGroup.getChildren()]
+      .filter(target => !target.getData('matched')).map(target => target.getData('word'));
+    const candidates = this.getWordsForLevel(level)
+      .filter(word => ![...activeWords, this.road.relic[1]].some(active => active.startsWith(word) || word.startsWith(active)));
+    const word = Phaser.Utils.Array.GetRandom(candidates);
+    if (!word) return;
 
-  const currentWords = this.getWordsForLevel(this.gameState.level);
-  const word = Phaser.Utils.Array.GetRandom(currentWords);
-
-  // Get the path data for the current level
-  const levelPaths = levelData[this.gameState.level]?.paths;
-  if (!levelPaths || levelPaths.length === 0) {
-    console.error(`No paths found for level ${this.gameState.level}!`);
-    return;
-  }
-  // Select a random path for this enemy to follow
-  const path = Phaser.Utils.Array.GetRandom(levelPaths);
-
-  // Create a new Enemy instance
-  const enemy = new Enemy(this, path, enemyType, word);
-
-  // Tell the enemy to start moving and define what happens when it finishes
-  enemy.startFollow((finishedEnemy) => {
-    if (finishedEnemy.getData('matched') || this.gameState.gameOver) {
-      finishedEnemy.destroy();
-      return;
-    }
-    finishedEnemy.setData('matched', true);
-    finishedEnemy.getData('wordText').setVisible(false);
-    this.enemyAttack(finishedEnemy, 'slash', () => {
-      finishedEnemy.destroy();
-      this.checkAndSpawnBoss();
+    lanes.slice(0, Math.min(remaining, size)).forEach((path, index) => {
+      const type = this.road.roster[(packs + index) % this.road.roster.length];
+      this.spawnRegularEnemy(ENEMIES[type], word, path);
     });
+    this.gameState.packs++;
     this.syncWordsToBridge();
-  });
+  }
 
-  this.syncWordsToBridge();
-}
+  spawnRegularEnemy(enemyType, word, path) {
+    const enemy = new Enemy(this, path, enemyType, word);
+    enemy.startFollow(() => {
+      if (!enemy.active || enemy.getData('matched') || this.gameState.gameOver) return;
+      if (enemyType.cadence) {
+        const shoot = () => {
+          if (!this.gameState.gameOver && !this.gameState.timeSlowActive && !enemy.getData('matched')) {
+            this.enemyAttack(enemy, enemyType.attack);
+          }
+        };
+        enemy.setData('shotTimer', this.time.addEvent({ delay: enemyType.cadence, callback: shoot, loop: true }));
+        shoot();
+      } else {
+        this.enemyAttack(enemy, enemyType.attack, () => {
+          enemy.destroy();
+          this.syncWordsToBridge();
+          this.checkAndSpawnBoss();
+        });
+      }
+    });
+  }
 
-  // Boss HP and speed scale with level
-  getBossHpForLevel(level) {
-    return BOSS_HITS[level - 1];
+  playShot(id, shot, resume) {
+    if (this.bridge?.onCinematic) this.bridge.onCinematic(id, shot, resume);
+    else resume();
   }
 
   spawnBoss() {
     this.typingSpeed.endBurst();
     this.gameState.bossActive = true;
-    const bossType = enemyTypes.boss;
-
-    // Scale boss difficulty per level
-    const bossHp = this.getBossHpForLevel(this.gameState.level);
-
-    // Get boss line for current level
-    const line = this.generateBossSentence(this.gameState.level);
-
-    const startX = 400; // Center spawn for boss
-    const startY = -50;
-
-    // Create boss line display first (appears 2 seconds early)
-    const bossLineText = this.add.text(startX, startY - 60, line, {
-      fontSize: "18px",
-      fontFamily: "Courier New, monospace",
-      fill: bossType.color,
-      backgroundColor: "#000033",
-      padding: { x: 12, y: 8 },
-      stroke: "#ff0088",
-      strokeThickness: 2,
-      wordWrap: { width: 400 },
-      align: 'center'
-    }).setOrigin(0.5).setDepth(2);
-
-    // Create boss as a villain sprite (scaled up to appear as a boss)
-    const boss = this.add.sprite(startX, startY, 'villain').setOrigin(0.5).setDepth(1);
-    boss.setScale(2.5); // Boss is bigger than regular enemies
-    boss.play('villain-walk-down');
-
-    // Store boss data — use level-scaled HP
-    boss.setData('word', line);
-    boss.setData('wordText', bossLineText);
-    boss.setData('hp', bossHp);
-    boss.setData('maxHp', bossHp);
-    boss.setData('type', 'boss');
-    boss.setData('points', bossType.points);
-    boss.setData('matched', false);
-    boss.setData('isBoss', true);
-    boss.setData('isAlly', false);
-
-    this.bossTypedCount = 0;
-    this.bridge?.onBossUpdate?.({
-      active: true,
-      sentence: line,
-      typedCount: 0
-    });
-    this.syncWordsToBridge();
-
+    const bossHp = this.road.phases?.length ?? BOSS_HITS[this.road.level - 1];
+    const line = this.road.phases?.[0].sentence ?? this.generateBossSentence(this.road.level);
+    const boss = new AnimatedActor(this, 400, 218, this.road.id);
+    this.add.existing(boss);
+    const wordText = this.add.text(400, 102, line, {
+      fontSize: '18px', fontFamily: 'Courier New, monospace', color: '#ddf3ff',
+      backgroundColor: '#151d26', padding: { x: 12, y: 8 }, align: 'center', wordWrap: { width: 420 }
+    }).setOrigin(0.5).setDepth(12);
+    boss.setData({ word: line, wordText, hp: bossHp, maxHp: bossHp, points: 100, matched: false, isBoss: true });
     this.enemyGroup.add(boss);
-
-    // Dramatic boss entrance
-    this.showNotification("🔥 BOSS APPROACHES! 🔥", '#ff0088', 2000);
+    this.bossTypedCount = 0;
+    this.syncBoss(boss);
+    this.syncWordsToBridge();
+    this.updateBossProgress();
+    this.showNotification(this.road.boss, '#a5e8ff', 2000);
     combatAudio.cue('bossEnter');
-    if (!this.practiceLevel) this.bridge?.onStoryUpdate?.(campaignStory[this.gameState.level - 1].boss);
+    if (!this.practiceLevel) this.bridge?.onStoryUpdate?.(this.road.shots.reveal.line);
+    this.approachBoss(boss, wordText);
+  }
 
-    this.approachBoss(boss, bossLineText);
+  bossPhase(boss) {
+    const index = boss.getData('maxHp') - boss.getData('hp');
+    if (this.road.phases) return this.road.phases[index];
+    const [attack, weapon] = this.road.threats[index % this.road.threats.length];
+    return { attack, weapon };
+  }
+
+  syncBoss(boss) {
+    const phase = this.bossPhase(boss);
+    this.bridge?.onBossUpdate?.({
+      active: true, name: this.road.boss, attack: phase.attack,
+      sentence: boss.getData('word'), typedCount: this.bossTypedCount,
+      hp: boss.getData('hp'), maxHp: boss.getData('maxHp'), charging: boss.getData('charging')
+    });
   }
 
   approachBoss(boss, wordText) {
-    if (this.practiceLevel) {
-      boss.setData('tween', this.tweens.add({
-        targets: [boss, wordText],
-        y: target => target === boss ? 205 : 145,
-        duration: 600,
-        onComplete: () => boss.stop()
-      }));
-      return;
-    }
-
-    // Animate boss descent
-    const attackType = this.gameState.level === 5 ? 'bow' : 'slash';
-    const attackY = attackType === 'bow' ? 310 : 475;
+    if (this.practiceLevel) return;
+    const phase = this.bossPhase(boss);
+    const ranged = ['bow', 'storm', 'rune'].includes(phase.weapon);
+    const attackY = ranged ? 325 : 435;
+    const position = { y: boss.y };
     const tween = this.tweens.add({
-      targets: [boss, wordText],
-      y: target => target === boss ? attackY : attackY - 60,
-      duration: bossApproachMs(this.gameState.level, boss.getData('word')),
+      targets: position,
+      y: attackY,
+      duration: phase.approach ?? bossApproachMs(this.road.level, boss.getData('word')),
       ease: 'Linear',
+      onUpdate: () => {
+        boss.moveAlong(400, position.y);
+        wordText.setY(position.y - 116);
+      },
       onComplete: () => {
         if (!boss.getData('matched') && !this.gameState.gameOver) {
-          this.enemyAttack(boss, attackType, () => {
-            if (!this.gameState.gameOver && boss.active) {
-              this.retreatBoss(boss, wordText, false);
-            }
+          this.bossAttack(boss, phase, () => {
+            if (!this.gameState.gameOver && boss.active) this.retreatBoss(boss, wordText, false);
           });
         }
       }
     });
-
-    if (this.gameState.timeSlowActive) {
-      tween.setTimeScale(0.5);
-      boss.anims.timeScale = 0.5;
-    }
-
+    if (this.gameState.timeSlowActive) tween.setTimeScale(0.5);
     boss.setData('tween', tween);
   }
 
-  enemyAttack(enemy, attackType, onComplete) {
+  enemyAttack(enemy, attackType, onComplete, damage = HIT_DAMAGE[attackType]) {
     const isBow = attackType === 'bow';
-    enemy.play(isBow ? 'villain-shoot-down' : 'villain-slash-down');
+    const isBoss = enemy.getData('isBoss');
     const targetX = this.player.x;
     const targetY = this.player.y - 10;
-    const hit = () => {
-      if (!enemy.active || this.gameState.gameOver || (enemy.getData('isBoss') && enemy.getData('matched'))) return;
-      const angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, targetX, targetY);
-      if (!isBow) this.fxManager.playSwordSlash(targetX, targetY, enemy.x, enemy.y)?.setTint(0xff956f);
-      this.playImpactSpark(targetX, targetY, angle, isBow, this.gameState.shield ? 0xffe18a : 0xff8266);
-      if (this.gameState.shield) {
-        this.gameState.shield = false;
-        this.updateStatusDisplay();
-        this.showNotification('Shield absorbed the attack!', '#ffaa00', 1500);
-      } else {
-        if (!combatAudio.preferences.reducedEffects) {
-          this.hitParticles.explode(8, targetX, targetY);
-          this.player.setTintFill(0xff9b80);
-          this.time.delayedCall(100, () => this.player.clearTint());
-        }
-        this.loseLife();
-      }
-      onComplete();
+    const canStrike = () => enemy.active && !enemy.getData('matched') && !this.gameState.gameOver;
+    let landed = false;
+    let recovered = false;
+    const finish = () => {
+      if (landed && recovered && enemy.active) onComplete?.();
     };
-    this.time.delayedCall(isBow ? ATTACK_CONTACT_MS.bow : 1000 / 6, () => {
-      if (!enemy.active || this.gameState.gameOver || (enemy.getData('isBoss') && enemy.getData('matched'))) return;
-      if (isBow) this.fireArrow(enemy.x - 8, enemy.y + 18, targetX, targetY, hit);
-      else {
-        combatAudio.cue('slash');
-        hit();
+    const hit = () => {
+      if (!canStrike()) return;
+      const angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, targetX, targetY);
+      if (attackType === 'slash') this.fxManager.playSwordSlash(targetX, targetY, enemy.x, enemy.y)?.setTint(0xff956f);
+      if (attackType === 'hex') this.fxManager.playElement('mana-burst', targetX, targetY, { scale: 0.55 });
+      this.playImpactSpark(targetX, targetY, angle, isBow, this.gameState.shield ? 0xffe18a : 0xff8266);
+      this.takeEnemyHit(targetX, targetY, damage);
+      if (enemy.active && !isBoss && !isBow && onComplete) {
+        enemy.setData('matched', true);
+        enemy.hideLabels();
+        this.syncWordsToBridge();
       }
+      landed = true;
+      if (isBoss) onComplete?.();
+      else finish();
+    };
+    const windup = isBow ? 360 : 500;
+    enemy.windUp('attack', windup, () => {
+      if (!canStrike()) return;
+      if (isBow) {
+        const origin = enemy.arrowOrigin();
+        this.fireArrow(origin.x, origin.y, targetX, targetY, hit, 0xffac74);
+      } else hit();
+    }, isBoss ? undefined : () => {
+      recovered = true;
+      finish();
+    });
+  }
+
+  publishHealth() {
+    const { lives, health, shield, relicsCollected } = this.gameState;
+    this.livesText.setText(`Lives: ${lives}`);
+    this.bridge?.onHealthUpdate?.({ lives, health, shield, relics: relicsCollected });
+  }
+
+  takeEnemyHit(x, y, damage) {
+    if (this.gameState.shield) {
+      this.gameState.shield = false;
+      this.publishHealth();
+      this.updateStatusDisplay();
+      this.showNotification('Shield absorbed the attack!', '#ffaa00', 1500);
+      return;
+    }
+    if (!this.reducedEffects) {
+      this.hitParticles.explode(8, x, y);
+      this.player.setTintFill(0xff9b80);
+      this.time.delayedCall(100, () => this.player.clearTint());
+    }
+    combatAudio.cue('damage');
+    const { health, lives } = this.gameState;
+    const next = nextHealth(health, lives, damage);
+    this.gameState.health = next.health;
+    this.resetWeaponStreak();
+    if (next.lives < lives) this.loseLife();
+    else this.publishHealth();
+  }
+
+  bossAttack(boss, phase, onComplete) {
+    boss.setData('charging', true);
+    this.syncBoss(boss);
+    combatAudio.cue('foundryWarning');
+    if (phase.weapon === 'bow') {
+      this.enemyAttack(boss, 'bow', onComplete, HIT_DAMAGE.boss);
+      return;
+    }
+    const { x, y } = this.player;
+    const attacks = {
+      frost: ['ice-spikes', 460, -65], storm: ['lightning-strike', 780, 0],
+      earth: ['earth-spike', 560, 0], fire: ['fire-ring', 520, 0],
+      rune: ['mana-burst', 420, 0], fusion: ['thunderclap', 480, 0]
+    };
+    const [effect, windup, offset] = attacks[phase.weapon];
+    this.showNotification(phase.attack, '#a5e8ff', windup + 500);
+    boss.setData('threatFx', [this.fxManager.playElement(effect, x + offset, y + 12, { scale: 1.1 })]);
+    const clip = ['storm', 'rune', 'fusion'].includes(phase.weapon) ? 'cast' : 'attack';
+    boss.windUp(clip, windup, () => {
+      if (!boss.active || boss.getData('matched') || this.gameState.gameOver) return;
+      boss.setData('threatFx', []);
+      combatAudio.cue(phase.weapon === 'frost' ? 'frost' : 'storm');
+      this.takeEnemyHit(x, y, HIT_DAMAGE.boss);
+      onComplete();
     });
   }
 
   retreatBoss(boss, wordText, generateNewWord = true) {
     this.typingSpeed.endBurst();
-    boss.setData('matched', true);
-    this.bridge?.onBossUpdate?.({ active: true, sentence: '', typedCount: 0, retreating: true });
+    boss.setData({ matched: true, charging: false });
+    this.bridge?.onBossUpdate?.({ active: true, name: this.road.boss, sentence: '', typedCount: 0, retreating: true });
+    const position = { y: boss.y };
     this.tweens.add({
-      targets: [boss, wordText],
-      y: -100,
-      duration: 1500,
-      ease: 'Back.easeOut',
+      targets: position,
+      y: 218,
+      delay: boss.recoveryRemaining,
+      duration: 850,
+      ease: 'Quad.easeOut',
+      onUpdate: () => {
+        boss.moveAlong(400, position.y, -1);
+        wordText.setY(position.y - 116);
+      },
       onComplete: () => {
         if (this.gameState.gameOver || !boss.active) return;
-        
         if (generateNewWord) {
-            const newLine = this.generateBossSentence(this.gameState.level);
-            boss.setData('word', newLine);
-            wordText.setText(newLine);
+          const newLine = this.bossPhase(boss).sentence ?? this.generateBossSentence(this.road.level);
+          boss.setData('word', newLine);
+          wordText.setText(newLine);
         }
         this.bossTypedCount = 0;
-        this.bridge?.onBossUpdate?.({
-          active: true,
-          sentence: boss.getData('word') || '',
-          typedCount: 0
-        });
         wordText.setAlpha(1);
         boss.setData('matched', false);
-        boss.play('villain-walk-down'); 
-        
+        boss.idle();
+        this.syncBoss(boss);
         this.approachBoss(boss, wordText);
       }
     });
   }
 
   typeWord(spellText) {
-    if (!spellText || this.gameState.gameOver) return false;
-    spellText = spellText.trim().toLowerCase();
+    if (!spellText || this.gameState.gameOver || this.gameState.bossActive) return false;
+    const word = spellText.trim().toLowerCase();
+    const matches = target => target.active && !target.getData('matched') && target.getData('word').toLowerCase() === word;
+    const allies = this.allyGroup.getChildren().filter(matches);
+    const enemies = this.enemyGroup.getChildren().filter(enemy => !enemy.getData('isBoss') && matches(enemy));
+    if (!allies.length && !enemies.length) return false;
 
-    let spellCast = false;
-    let allyHelped = false;
-
-    // Check allies first
-    this.allyGroup.getChildren().forEach((ally) => {
-      const allyWord = (ally.getData('word') || '').toLowerCase();
-      if (allyWord === spellText && !ally.getData('matched')) {
-        allyHelped = true;
-        spellCast = true;
-        this.helpAlly(ally);
-      }
-    });
-
-    // Check enemies: target closest enemy with this word
-    if (!allyHelped) {
-      let targetEnemy = null;
-      let maxProgress = -1;
-      this.enemyGroup.getChildren().forEach((enemy) => {
-        if (!enemy.getData('matched') && !enemy.getData('isBoss')) {
-          const enemyWord = (enemy.getData('word') || '').toLowerCase();
-          if (enemyWord === spellText) {
-            const prog = enemy.getData('pathProgress') || 0;
-            if (prog > maxProgress) {
-              maxProgress = prog;
-              targetEnemy = enemy;
-            }
-          }
-        }
-      });
-
-      if (targetEnemy) {
-        spellCast = true;
-        this.gameState.enemiesDefeated = (this.gameState.enemiesDefeated || 0) + 1;
-        const damage = targetEnemy.getData('hp');
-        this.damageEnemy(targetEnemy, damage);
-      }
+    for (const ally of allies) {
+      if (ally.getData('isRelic')) this.collectRelic(ally);
+      else this.helpAlly(ally);
     }
 
-    if (spellCast) {
-      this.gameState.wordsTyped++;
-      this.gameState.correctWords++;
-      this.typingSpeed.endBurst();
+    const previousMultiplier = this.gameState.comboMultiplier;
+    let move;
+    for (const enemy of enemies) {
+      const streak = ++this.gameState.weaponStreak;
+      const milestone = (streak - 1) % 9 + 1;
+      const weapon = this.road.weapons.find(item => item.combo === milestone);
+      move = weapon?.name ?? move;
+      this.gameState.comboCount++;
+      this.gameState.comboMultiplier = Math.min(5, Math.max(this.gameState.comboMultiplier, Math.floor(this.gameState.comboCount / 3) + 1));
+      enemy.setData('scoreMultiplier', this.gameState.comboMultiplier);
+      this.damageEnemy(enemy, enemy.getData('hp'), weapon?.id);
+    }
 
-      if (!allyHelped) {
-        const prevMultiplier = this.gameState.comboMultiplier;
-        this.gameState.comboCount++;
-        this.gameState.comboMultiplier = Math.min(5, Math.floor(this.gameState.comboCount / 3) + 1);
-        this.gameState.maxCombo = Math.max(this.gameState.maxCombo, this.gameState.comboCount);
-        if (this.gameState.comboMultiplier === 5 && this.gameState.comboMultiplier > prevMultiplier) {
-          this.fxManager.playCombo(650, 95);
-          combatAudio.cue('combo');
-        }
-        this.updateComboDisplay();
+    if (enemies.length) {
+      const { comboCount, comboMultiplier } = this.gameState;
+      this.gameState.maxCombo = Math.max(this.gameState.maxCombo, comboCount);
+      if (comboMultiplier === 5 && comboMultiplier > previousMultiplier) {
+        this.fxManager.playCombo(650, 95);
+        combatAudio.cue('combo');
       }
+      this.bridge?.onWeaponUpdate?.({ streak: this.gameState.weaponStreak, move });
+      this.updateComboDisplay();
+      if (enemies.length > 1) this.showNotification(`${enemies.length} linked enemies`, '#a5e8ff');
+    }
 
+    this.gameState.wordsTyped++;
+    this.gameState.correctWords++;
+    this.typingSpeed.endBurst();
+    this.syncWordsToBridge();
+    return true;
+  }
+
+  dropRelic() {
+    const [name, word, reward, effect] = this.road.relic;
+    const relic = this.add.image(560, 330, `relic-${this.road.level}`).setDepth(8);
+    const wordText = this.add.text(560, 362, word, {
+      fontFamily: 'Courier New, monospace', fontSize: '18px', backgroundColor: '#15231e',
+      color: '#d9ff9e', padding: { x: 6, y: 3 }
+    }).setOrigin(0.5).setDepth(8);
+    relic.setData({ word, name, reward, effect, wordText, isRelic: true, matched: false });
+    this.allyGroup.add(relic);
+    relic.once(Phaser.GameObjects.Events.DESTROY, () => wordText.destroy());
+    this.gameState.relicDropped = true;
+    this.time.delayedCall(13500, () => {
+      if (!relic.active) return;
+      relic.destroy();
       this.syncWordsToBridge();
-      return true;
-    }
-    return false;
+    });
+  }
+
+  collectRelic(relic) {
+    const { x, y } = relic;
+    const reward = relic.getData('reward');
+    if (reward === 'health') this.gameState.health = Math.min(LIFE_HEALTH, this.gameState.health + 3);
+    if (reward === 'shield') this.gameState.shield = true;
+    if (reward === 'slow') this.activateTimeSlow(5000);
+    if (reward === 'score') this.updateScore(100);
+    this.gameState.relicsCollected++;
+    this.publishHealth();
+    this.showNotification(relic.getData('name'), '#d9ff9e');
+    this.fxManager.playCollectBurst(x, y);
+    combatAudio.cue('ally');
+    relic.destroy();
   }
 
   typeBossChar(char) {
@@ -799,25 +775,19 @@ spawnRegularEnemy() {
 
       this.updateBossWordDisplay(boss, this.bossTypedCount);
 
-      this.bridge?.onBossUpdate?.({
-        active: true,
-        sentence,
-        typedCount: this.bossTypedCount
-      });
+      this.syncBoss(boss);
 
       // Whole sentence typed!
       if (this.bossTypedCount >= sentence.length) {
         this.typingSpeed.endBurst();
         this.bossTypedCount = 0;
         this.gameState.wordsTyped += sentence.trim().split(/\s+/).length;
-        this.damageEnemy(boss, 1);
+        this.damageEnemy(boss, 1, this.road.phases ? this.bossPhase(boss).weapon : this.road.weapons[(boss.getData('maxHp') - boss.getData('hp')) % 3].id);
       }
       return true;
     } else {
       this.gameState.totalCharactersTyped++;
-      this.gameState.comboCount = 0;
-      this.gameState.comboMultiplier = 1;
-      this.updateComboDisplay();
+        this.resetWeaponStreak();
       return false;
     }
   }
@@ -828,11 +798,7 @@ spawnRegularEnemy() {
     const boss = this.enemyGroup.getChildren().find(e => e.active && e.getData('isBoss'));
     if (boss) {
       this.updateBossWordDisplay(boss, this.bossTypedCount);
-      this.bridge?.onBossUpdate?.({
-        active: true,
-        sentence: boss.getData('word') || '',
-        typedCount: this.bossTypedCount
-      });
+      this.syncBoss(boss);
     }
   }
 
@@ -859,6 +825,7 @@ spawnRegularEnemy() {
           id: enemy.name || (enemy.name = Phaser.Utils.String.UUID()),
           word: enemy.getData('word'),
           type: enemy.getData('type'),
+          attack: enemy.enemyType.attack,
           color: enemy.getData('color') || '#ffaa44',
           progress: enemy.getData('pathProgress') || 0
         });
@@ -868,12 +835,13 @@ spawnRegularEnemy() {
     this.allyGroup.getChildren().forEach((ally) => {
       if (ally.active && !ally.getData('matched')) {
         words.push({
-          id: 'ally_' + ally.getData('word'),
+          id: ally.name || (ally.name = Phaser.Utils.String.UUID()),
           word: ally.getData('word'),
           type: ally.getData('type'),
           color: '#00ff88',
           progress: 0.5,
-          isAlly: true
+          isAlly: true,
+          relic: ally.getData('isRelic') ? { name: ally.getData('name'), effect: ally.getData('effect'), icon: this.road.relicIcon } : null
         });
       }
     });
@@ -899,7 +867,7 @@ spawnRegularEnemy() {
     switch (benefit) {
       case 'extra_life':
         this.gameState.lives = Math.min(5, this.gameState.lives + 1);
-        this.livesText.setText(`Lives: ${this.gameState.lives}`);
+        this.gameState.health = LIFE_HEALTH;
         break;
 
       case 'combo_multiplier': {
@@ -942,9 +910,10 @@ spawnRegularEnemy() {
     });
 
     this.updateStatusDisplay();
+    this.publishHealth();
   }
 
-  activateTimeSlow() {
+  activateTimeSlow(duration = 8000) {
     if (this.gameState.timeSlowActive) return;
 
     this.gameState.timeSlowActive = true;
@@ -961,7 +930,7 @@ spawnRegularEnemy() {
     });
 
     // Auto-disable after 8 seconds and restore normal speed
-    this.time.delayedCall(8000, () => {
+    this.time.delayedCall(duration, () => {
       this.gameState.timeSlowActive = false;
       this.enemyGroup.getChildren().forEach((enemy) => {
         const tween = enemy.getData('tween');
@@ -1011,92 +980,168 @@ spawnRegularEnemy() {
     const isBoss = enemy.getData('isBoss');
     const wordText = enemy.getData('wordText');
     
-    const points = enemy.getData('points') * this.gameState.comboMultiplier;
+    const points = enemy.getData('points') * (enemy.getData('scoreMultiplier') ?? this.gameState.comboMultiplier);
     this.updateScore(points);
 
     if (isBoss) {
+      this.gameState.bossesDefeated++;
       this.gameState.bossActive = false;
       this.bossTypedCount = 0;
       this.bossSpawnPending = false;
       this.bridge?.onBossUpdate?.({ active: false, sentence: '', typedCount: 0 });
       this.gameState.enemiesKilled = 0;
-      this.fxManager.playBossDeath(enemy.x, enemy.y);
+      if (this.road.phases) this.fxManager.playElement('ice-shatter', enemy.x, enemy.y + 44, { scale: 1.7 });
+      else this.fxManager.playBossDeath(enemy.x, enemy.y);
       combatAudio.cue('bossDown');
       this.showNotification("🎉 BOSS DEFEATED! 🎉", '#ffaa00', 1500);
       
       // Level up after boss defeat
       if (this.practiceLevel) {
         this.time.delayedCall(900, () => this.gameOver(true));
-      } else if (this.gameState.level < 5) {
-        this.time.delayedCall(2000, () => {
-          if (!this.gameState.gameOver) {
-            this.levelUp(this.gameState.level + 1);
+      } else if (!this.chapterLevel && this.road.level < roads.length) {
+        const nextLevel = this.road.level + 1;
+        this.time.delayedCall(1200, () => {
+          if (nextLevel === foundry.level) {
+            this.playShot('dawn', { ...dawnShot, action: 'Continue to the Foundry' }, () => this.levelUp(nextLevel));
+          } else {
+            this.levelUp(nextLevel);
           }
         });
       } else {
-        this.showNotification("🏆 YOU SAVED DELFROST! 🏆", '#00ff88', 3000);
-        this.time.delayedCall(2500, () => {
-          if (!this.gameState.gameOver) {
-            this.gameOver(true);
-          }
+        const ending = this.road.shots.dawn ?? (this.road.level === 5 ? dawnShot : {
+          ...this.road.shots.arrival, title: 'Chapter complete',
+          line: `${this.road.boss} has fallen. The road lies open.`, action: 'Finish chapter'
         });
+        this.time.delayedCall(1350, () => this.playShot('dawn', ending, () => this.gameOver(true)));
       }
     } else {
+      this.gameState.enemiesDefeated = (this.gameState.enemiesDefeated || 0) + 1;
       this.gameState.enemiesKilled++;
       this.fxManager.playEnemyDeath(enemy.x, enemy.y);
+      if (!this.gameState.relicDropped && this.gameState.enemiesKilled >= 3) this.dropRelic();
     }
 
     if (this.gameState.comboMultiplier > 1) {
       this.showNotification(`${points} pts (x${this.gameState.comboMultiplier} combo!)`, '#ffaa00', 1000);
     }
 
-    enemy.destroy();
-    if (wordText) wordText.destroy();
+    this.enemyGroup.remove(enemy);
+    enemy.hideLabels?.();
+    if (isBoss) wordText.destroy();
+    enemy.fall();
+    this.tweens.add({
+      targets: enemy,
+      delay: FALL_MS * 0.45,
+      alpha: 0,
+      duration: FALL_MS * 0.55,
+      onComplete: () => enemy.destroy()
+    });
     this.updateBossProgress();
     this.syncWordsToBridge();
     this.checkAndSpawnBoss();
   }
 
-  damageEnemy(enemy, damage) {
+  damageEnemy(enemy, damage, weapon) {
     enemy.setData('matched', true);
     enemy.getData('tween')?.stop();
-    const attackType = this.player.attack(enemy.x, enemy.y);
-    const hit = () => {
-      if (enemy.active && !this.gameState.gameOver) this.applyAttackImpact(enemy, damage, attackType);
-    };
-    this.time.delayedCall(ATTACK_CONTACT_MS[attackType], () => {
+    enemy.getData('threatFx')?.forEach(fx => fx && fx.destroy());
+    enemy.idle();
+    if (weapon) {
+      this.attackWithWeapon(enemy, damage, weapon);
+      return;
+    }
+    this.player.attack(enemy.x, enemy.y, attackType => {
       if (!enemy.active || this.gameState.gameOver) return;
-      if (attackType === 'bow') {
-        this.fireArrow(this.player.x + 9, this.player.y - 37, enemy.x, enemy.y - 8, hit);
-      } else {
-        hit();
-      }
+      const hit = () => {
+        if (enemy.active && !this.gameState.gameOver) this.applyAttackImpact(enemy, damage, attackType);
+      };
+      if (attackType === 'bow') this.fireArrow(this.player.x + 9, this.player.y - 37, enemy.x, enemy.y - 8, hit);
+      else hit();
     });
   }
 
-  applyAttackImpact(enemy, damage, attackType) {
+  attackWithWeapon(enemy, damage, weapon) {
+    const { x, y } = enemy;
+    const isBoss = enemy.getData('isBoss');
+    const impactY = Math.max(126, y);
+    const groundY = impactY + (isBoss ? 48 : 14);
+    const hasFrost = weapon === 'frost' || weapon === 'fusion';
+    const hasStorm = weapon === 'storm' || weapon === 'fusion' || weapon === 'bolt';
+    const amber = 0xffcf76;
+    const impact = () => {
+      if (!enemy.active || this.gameState.gameOver) return;
+      if (hasFrost) {
+        combatAudio.cue('frost');
+        this.fxManager.playElement('snowflake-burst', x, impactY, { scale: 0.72 });
+        if (!isBoss) this.activateTimeSlow(3000);
+      }
+      if (hasStorm) {
+        combatAudio.cue('storm');
+        this.fxManager.playElement(weapon === 'fusion' ? 'thunderclap' : 'zap-hit', x, weapon === 'fusion' ? groundY : impactY);
+        if (!isBoss) this.gameState.shield = true;
+      }
+      if (weapon === 'fire' && !isBoss) this.updateScore(30);
+      if (weapon === 'rune' && !isBoss) this.gameState.health = Math.min(LIFE_HEALTH, this.gameState.health + 2);
+      if (weapon === 'earth' && !isBoss) this.activateTimeSlow(3000);
+      this.publishHealth();
+      this.applyAttackImpact(enemy, damage, weapon, impactY);
+    };
+
+    if (hasFrost) {
+      this.player.perform(weapon === 'fusion' ? 'cast' : 'slash', impact, {
+        contactMs: 430,
+        onStart: () => this.fxManager.playElement('frost-nova', x, groundY, {
+          scale: weapon === 'fusion' ? 1.35 : 1, depth: 8
+        })
+      });
+    } else if (weapon === 'storm') {
+      this.player.perform('bow', () => {
+        if (!enemy.active || this.gameState.gameOver) return;
+        this.fireArrow(this.player.x + 9, this.player.y - 37, x, impactY - 8, impact, amber);
+      });
+    } else {
+      const effects = { fire: ['fire-ring', 460], rune: ['mana-burst', 340], earth: ['quake', 430], bolt: ['lightning-strike', 780] };
+      const [effect, delay] = effects[weapon];
+      this.player.perform('cast', impact, {
+        contactMs: delay,
+        onStart: () => {
+          this.fxManager.playElement(effect, x, groundY);
+          if (weapon === 'bolt') this.fxManager.playElement('chain-lightning', x - 46, impactY);
+        }
+      });
+    }
+  }
+
+  applyAttackImpact(enemy, damage, attackType, impactY = enemy.y) {
     const newHp = enemy.getData('hp') - damage;
     enemy.setData('hp', newHp);
     combatAudio.cue(enemy.getData('isBoss') ? 'bossHit' : 'hit');
-    if (attackType === 'slash') {
+    if (attackType === 'slash' || attackType === 'frost') {
       combatAudio.cue('slash');
-      this.fxManager.playSwordSlash(enemy.x, enemy.y);
+      const slash = this.fxManager.playSwordSlash(enemy.x, impactY);
+      if (attackType === 'frost') slash?.setTint(0x8bdbff);
     }
-    const impactAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y, enemy.x, enemy.y);
-    this.playImpactSpark(enemy.x, enemy.y - 8, impactAngle, attackType === 'bow');
+    const impactAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y, enemy.x, impactY);
+    this.playImpactSpark(enemy.x, impactY - 8, impactAngle, attackType === 'bow' || attackType === 'storm');
 
     if (newHp <= 0) {
       this.handleEnemyDefeat(enemy);
     } else if (enemy.getData('isBoss')) {
+      enemy.react();
       if (!combatAudio.preferences.reducedEffects) {
         enemy.setTintFill(0xffdc98);
         this.time.delayedCall(65, () => { if (enemy.active) enemy.clearTint(); });
       }
-      this.fxManager.playBossHit(enemy.x, enemy.y);
       this.showNotification('Boss HP ' + newHp + '/' + enemy.getData('maxHp'), '#ff0088', 1000);
       const wordText = enemy.getData('wordText');
       wordText.setAlpha(0);
-      this.retreatBoss(enemy, wordText, true);
+      if (!this.practiceLevel && this.road.shots.fracture && newHp === enemy.getData('maxHp') - 1) {
+        this.time.delayedCall(550, () => {
+          if (!this.gameState.gameOver) this.playShot('fracture', this.road.shots.fracture, () => this.retreatBoss(enemy, wordText));
+        });
+      } else {
+        this.retreatBoss(enemy, wordText);
+      }
     }
     this.updateBossProgress();
   }
@@ -1115,20 +1160,7 @@ spawnRegularEnemy() {
     texture.refresh();
   }
 
-  createEnemyBowTexture() {
-    const size = 64;
-    const width = 13 * size;
-    const texture = this.textures.createCanvas('villain-bow', width, size);
-    const layers = [['enemy-bow-background', 2], ['villain', 18], ['enemy-bow-foreground', 2]];
-    for (const [key, row] of layers) {
-      const image = this.textures.get(key).getSourceImage();
-      texture.context.drawImage(image, 0, row * size, width, size, 0, 0, width, size);
-    }
-    for (let frame = 0; frame < 13; frame++) texture.add(frame, 0, frame * size, 0, size, size);
-    texture.refresh();
-  }
-
-  fireArrow(fromX, fromY, toX, toY, onImpact) {
+  fireArrow(fromX, fromY, toX, toY, onImpact, tint) {
     const angle = Phaser.Math.Angle.Between(fromX, fromY, toX, toY);
     combatAudio.cue('arrow');
     const release = this.fxManager.playHitSpark(fromX, fromY, angle);
@@ -1139,6 +1171,7 @@ spawnRegularEnemy() {
       .setScale(1.75)
       .setDepth(17)
       .setRotation(angle);
+    if (tint !== undefined) arrow.setTint(tint);
 
     this.projectileGroup.add(arrow);
     this.tweens.add({
@@ -1190,12 +1223,16 @@ spawnRegularEnemy() {
   }
 
   levelUp(newLevel) {
+    this.road = roadAt(newLevel);
     this.gameState.level = newLevel;
+    this.gameState.enemiesPerBoss = this.road.kills;
+    this.gameState.packs = 0;
+    this.gameState.relicDropped = false;
     this.levelText.setText(`Road: ${this.gameState.level}`);
+    this.resetWeaponStreak();
+    this.bridge?.onRoadUpdate?.(this.road);
 
-    // Increase difficulty more gradually
-    this.gameState.enemySpeed = Math.max(2500, 4200 - (this.gameState.level * 300));
-    this.gameState.spawnRate = Math.max(1800, 2700 - (this.gameState.level * 150));
+    this.gameState.spawnRate = this.road.spawnRate;
 
     // Increase ally spawn chance slightly each level
     this.gameState.allySpawnChance = Math.min(0.25, 0.15 + (this.gameState.level * 0.02));
@@ -1220,11 +1257,8 @@ spawnRegularEnemy() {
     // Hide range circle during transition
     if (this.rangeCircle) this.rangeCircle.setVisible(false);
 
-    this.showNotification(`🌟 Level ${this.gameState.level}! 🌟`, '#ffaa00', 2000);
-    this.bridge?.onStoryUpdate?.(campaignStory[newLevel - 1].arrival);
-
-    // Player walks off-screen, background changes, player walks back in
-    this.player.playLevelTransition(
+    this.bridge?.onStoryUpdate?.(this.road.arrival);
+    this.playShot('arrival', this.road.shots.arrival, () => this.player.playLevelTransition(
       // onExitComplete: player is off-screen, swap the background
       () => {
         this.backgroundManager.updateBackground(newLevel);
@@ -1249,25 +1283,19 @@ spawnRegularEnemy() {
 
         this.showNotification("TYPE TO SURVIVE!", '#ff0000', 2000);
       }
-    );
+    ));
   }
 
   loseLife() {
-    combatAudio.cue('damage');
     this.gameState.lives--;
     this.gameState.livesLost++;
-    this.livesText.setText(`Lives: ${this.gameState.lives}`);
+    this.publishHealth();
 
     // Spawn a healer if one hasn't been spawned this level
-  if (this.gameState.lives > 0 && !this.gameState.healerSpawnedThisLevel) {
-    this.spawnHealerAlly();
-    this.gameState.healerSpawnedThisLevel = true;
-  }
-
-    // Reset combo on life lost
-    this.gameState.comboCount = 0;
-    this.gameState.comboMultiplier = 1;
-    this.updateComboDisplay();
+    if (this.gameState.lives > 0 && !this.gameState.healerSpawnedThisLevel) {
+      this.spawnHealerAlly();
+      this.gameState.healerSpawnedThisLevel = true;
+    }
 
     if (this.gameState.lives <= 0) {
       this.gameOver();
@@ -1275,6 +1303,15 @@ spawnRegularEnemy() {
       if (!combatAudio.preferences.reducedEffects) this.cameras.main.shake(280, 0.018);
       this.showNotification('💀 Life Lost! 💀', '#ff4444', 1000);
     }
+  }
+
+  resetWeaponStreak() {
+    if (!this.gameState.weaponStreak && this.gameState.comboMultiplier === 1) return;
+    this.gameState.weaponStreak = 0;
+    this.gameState.comboCount = 0;
+    this.gameState.comboMultiplier = 1;
+    this.bridge?.onWeaponUpdate?.({ streak: 0 });
+    this.updateComboDisplay();
   }
 
   gameOver(isVictory = false) {
@@ -1291,8 +1328,12 @@ spawnRegularEnemy() {
     }
 
     // Clear remaining enemies and allies
+    for (const enemy of this.enemyGroup.getChildren()) {
+      if (enemy.getData('isBoss')) enemy.getData('wordText')?.destroy();
+    }
     this.enemyGroup.clear(true, true);
     this.allyGroup.clear(true, true);
+    this.projectileGroup.clear(true, true);
     this.bridge?.onWordsUpdate?.([]);
     this.bridge?.onBossUpdate?.({ active: false, sentence: '', typedCount: 0 });
 
@@ -1301,11 +1342,11 @@ spawnRegularEnemy() {
     if (this.rangeCircle) this.rangeCircle.setVisible(false);
 
     // Trigger game session save if callback exists
-    const result = this.getGameSessionData(isVictory);
+    const result = this.getGameSessionData();
     this.onGameComplete?.(result, isVictory);
   }
 
-  getGameSessionData(isVictory = false) {
+  getGameSessionData() {
     const timeElapsed = (Date.now() - this.gameState.startTime) / 1000;
     const charAccuracy = this.gameState.totalCharactersTyped > 0 ?
       Math.round((this.gameState.correctCharacters / this.gameState.totalCharactersTyped) * 100) : 0;
@@ -1319,10 +1360,11 @@ spawnRegularEnemy() {
       accuracy: Math.max(0, charAccuracy),
       wordsTyped: this.gameState.wordsTyped || this.gameState.correctWords,
       durationSeconds: Math.round(timeElapsed),
-      gameMode: this.practiceLevel ? 'practice' : 'normal',
+      gameMode: this.practiceLevel ? 'practice' : (this.chapterLevel ? 'chapter' : 'normal'),
       gameStats: {
         enemiesDefeated: this.gameState.enemiesDefeated || 0,
-        bossesDefeated: this.practiceLevel ? Number(isVictory) : (isVictory ? 5 : this.gameState.level - 1),
+        bossesDefeated: this.gameState.bossesDefeated,
+        relicsCollected: this.gameState.relicsCollected,
         alliesHelped: this.gameState.alliesHelped,
         livesLost: this.gameState.livesLost
       }
@@ -1424,6 +1466,7 @@ export function initializeGame(parentElement, onGameComplete, bridge, options) {
           if (!playScene.gameState || playScene.gameState.gameOver || !inserted) return;
           const targets = [...playScene.enemyGroup.getChildren(), ...playScene.allyGroup.getChildren()].filter(e => !e.getData('matched')).map(e => (e.getData('word') || '').toLowerCase());
           const correct = targets.some(word => word.startsWith(value.toLowerCase()));
+          if (!correct && targets.length) playScene.resetWeaponStreak();
           playScene.gameState.totalCharactersTyped += inserted.length;
           if (correct) playScene.gameState.correctCharacters += inserted.length;
           if (targets.length && inserted.length === 1) {

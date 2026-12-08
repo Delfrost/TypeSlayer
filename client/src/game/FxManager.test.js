@@ -16,11 +16,14 @@ describe('FxManager', () => {
       },
       cache: {
         json: {
-          exists: vi.fn(() => true),
+          get: vi.fn(key => ({
+            frames: [{ filename: `${key} 0` }, { filename: `${key} 1` }],
+            meta: { pixelfx: { fps: 20 } }
+          })),
         },
       },
       anims: {
-        createFromAseprite: vi.fn(),
+        create: vi.fn(),
         exists: vi.fn(() => true),
       },
       add: {
@@ -119,15 +122,15 @@ describe('FxManager', () => {
       );
     });
 
-    it('creates animations from aseprite in create()', () => {
+    it('registers the PixelFX atlas frame names at their exported frame rate', () => {
       fxManager.create();
-      expect(mockScene.anims.createFromAseprite).toHaveBeenCalledWith('sword-slash');
-      expect(mockScene.anims.createFromAseprite).toHaveBeenCalledWith('hit-spark');
-      expect(mockScene.anims.createFromAseprite).toHaveBeenCalledWith('poof');
-      expect(mockScene.anims.createFromAseprite).toHaveBeenCalledWith('crit-hit');
-      expect(mockScene.anims.createFromAseprite).toHaveBeenCalledWith('plasma-explosion');
-      expect(mockScene.anims.createFromAseprite).toHaveBeenCalledWith('combo-counter');
-      expect(mockScene.anims.createFromAseprite).toHaveBeenCalledWith('collect-burst');
+      expect(mockScene.anims.create).toHaveBeenCalledWith({
+        key: 'frost-nova',
+        frames: [{ key: 'frost-nova', frame: 'frost-nova 0' }, { key: 'frost-nova', frame: 'frost-nova 1' }],
+        frameRate: 20,
+        repeat: 0
+      });
+      expect(mockScene.anims.create).toHaveBeenCalledWith(expect.objectContaining({ key: 'sword-slash' }));
     });
   });
 

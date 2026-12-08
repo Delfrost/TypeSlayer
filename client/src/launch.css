@@ -73,9 +73,116 @@ body{margin:0;background:#121713;color:var(--paper);font-family:Georgia,serif}
 .run-result dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:20px;margin-bottom:0}
 .run-result dt{color:var(--muted)}
 .run-result dd{margin:0;color:var(--brass);font:24px/1.5 monospace}
+.foundry-entry {
+  display: grid;
+  grid-template-columns: minmax(160px, 25%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(16px, 3vw, 36px);
+  margin: 0 40px 32px;
+  padding: 16px clamp(16px, 3vw, 32px) 16px 16px;
+  background: #172026;
+  border: 1px solid #4c5b5e;
+}
+.foundry-entry img { width: 100%; height: auto; display: block; }
+.foundry-entry p { margin: 0; color: #c2c9c6; }
+.foundry-entry h2, .foundry-shot-caption h2 {
+  margin: 4px 0 7px;
+  font: clamp(24px, 3.5vw, 38px)/1.12 MedievalSharp, Georgia, serif;
+}
+.slayer-site .foundry-entry .primary:hover, .slayer-site .foundry-shot-actions .primary:hover { background: #e2c488; }
+.battle-view { position: relative; }
+.slayer-site .game-split-layout.foundry-behind-cinematic {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+  overflow: hidden;
+}
+.foundry-cinematic {
+  max-width: min(980px, max(640px, calc((100svh - 400px) * 1.78)));
+  margin-inline: auto;
+  background: #101a21;
+  border: 1px solid #587280;
+}
+.foundry-shot-art { overflow: hidden; aspect-ratio: 832 / 466; background: #091118; }
+.foundry-shot-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: foundry-camera 10s cubic-bezier(.17, .62, .39, 1) both;
+}
+.foundry-cinematic[data-shot='reveal'] img { transform-origin: 55% 24%; --shot-end: scale(1.12); }
+.foundry-cinematic[data-shot='fracture'] img { transform-origin: 40% 62%; --shot-end: scale(1.17); animation-duration: 6s; }
+.foundry-cinematic[data-shot='dawn'] img { transform-origin: 52% 72%; --shot-start: scale(1.11); --shot-end: scale(1); }
+.foundry-cinematic-still .foundry-shot-art img { animation: none; }
+@keyframes foundry-camera {
+  from { opacity: .72; transform: var(--shot-start, scale(1.015)); }
+  to { opacity: 1; transform: var(--shot-end, scale(1.095)); }
+}
+.foundry-shot-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 28px;
+  padding: clamp(16px, 3vw, 28px);
+  border-top: 1px solid #405564;
+}
+.foundry-shot-caption p { margin: 0; color: #d1ddde; text-wrap: pretty; }
+.foundry-shot-actions { display: grid; gap: 6px; flex: 0 0 auto; }
+.slayer-site .foundry-shot-actions .foundry-skip { font-size: 13px; color: #c1cdd0; border-color: transparent; }
+.foundry-combo { padding: 8px 0; border-bottom: 1px solid #4e5962; color: #d9e9ea; font-size: 13px; }
+.foundry-combo-title, .foundry-boss-phase { display: flex; justify-content: space-between; gap: 8px; }
+.foundry-combo-title [role='status'] { color: #a7edff; }
+.foundry-weapons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 6px 0 4px; }
+.foundry-weapon { display: flex; align-items: center; gap: 5px; padding: 4px; min-width: 0; background: #17232b; border: 1px solid #465764; line-height: 1.25; }
+.foundry-weapon:last-child { grid-column: 1 / -1; justify-content: center; }
+.foundry-weapon[data-active='true'] { background: #28424e; border-color: #9cdbeb; }
+.foundry-weapon img { flex: none; image-rendering: pixelated; }
+.foundry-weapon small { display: block; color: #c5d0d2; }
+.foundry-weapon:last-child small { display: inline; margin-left: 8px; }
+.foundry-boss-phase { width: 100%; padding: 5px 8px; color: #c5effa; background: #202f3c; border-left: 2px solid #89cee4; font-size: 13px; }
+.foundry-boss-phase[data-charging='true'] { color: #ffe2a5; border-color: #ffd57c; }
+.foundry-battle .boss-alert-header { color: #b4edfa; text-shadow: none; }
+.foundry-battle .boss-sentence-box { border-color: #6eabbf; box-shadow: none; }
+.foundry-battle .boss-sentence-box.box-error { border-color: #f2908a; }
+.foundry-battle .boss-char-remaining { color: #cfdbde; }
+.foundry-battle .boss-char-typed { color: #99e4f5; text-shadow: none; }
+.foundry-battle .boss-char-cursor { color: #edc280; }
+.foundry-battle .boss-progress-bar-fill { background: #8cd8ed; }
+@media(max-width:900px) {
+  .foundry-entry { margin-inline: 24px; }
+  .foundry-weapon img { width: 22px; height: 22px; }
+}
 @media(max-width:640px){
   .play-section{padding:12px}
   .slayer-site .game-split-layout,.slayer-site .game-split-layout.layout-right{grid-template-columns:minmax(0,1fr);gap:8px}
   .slayer-site .game-canvas{max-height:39svh}
   .slayer-site .typing-console-panel{max-height:none}
+  .foundry-entry { grid-template-columns: 1fr; margin-inline: 12px; }
+  .foundry-entry img { max-height: 210px; object-fit: cover; }
+  .foundry-entry button { justify-self: start; }
+  .foundry-shot-caption { display: grid; }
+  .foundry-shot-actions { display: flex; align-items: center; flex-wrap: wrap; }
 }
+.chapter-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.game-info { max-width: 900px; margin: 48px auto; padding: 0 24px; }
+.game-info h3 { margin-top: 1.75rem; font-size: 1.1rem; }
+.game-info p { color: #c3d2dc; line-height: 1.7; }
+.chapter-menu { display: grid; gap: .5rem; }
+.chapter-menu button { display: flex; align-items: center; gap: .85rem; text-align: left; }
+.chapter-menu img { object-fit: cover; border-radius: .3rem; }
+.chapter-menu small { display: block; margin-top: .2rem; color: #bfcbd0; }
+.foundry-shot-art { position: relative; }
+.foundry-shot-art .shot-portrait {
+  position: absolute; inset: 5% 0 0; margin: auto; width: 48%; height: 90%;
+  object-fit: contain; image-rendering: pixelated; animation: none;
+  filter: drop-shadow(0 8px 14px #080b10);
+}
+.road-vitals { display: grid; gap: .2rem; color: #d2e4e9; font-size: .8rem; }
+.road-vitals > div { display: flex; justify-content: space-between; }
+.road-vitals progress, .boss-health { width: 100%; height: .5rem; accent-color: #93d99a; }
+.boss-health { accent-color: #e7a37c; flex: 0 0 auto; }
+.enemy-kind { text-align: right; color: #c3d2dc; line-height: 1.1; }
+.relic-description { display: block; color: #d8ef9f; font-size: .7rem; line-height: 1.15; }
+.minion-row-left:has(.relic-description) { display: block; }
