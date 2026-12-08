@@ -166,6 +166,9 @@ body{margin:0;background:#121713;color:var(--paper);font-family:Georgia,serif}
   .foundry-shot-actions { display: flex; align-items: center; flex-wrap: wrap; }
 }
 .chapter-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.game-info { max-width: 900px; margin: 48px auto; padding: 0 24px; }
+.game-info h3 { margin-top: 1.75rem; font-size: 1.1rem; }
+.game-info p { color: #c3d2dc; line-height: 1.7; }
 .chapter-menu { display: grid; gap: .5rem; }
 .chapter-menu button { display: flex; align-items: center; gap: .85rem; text-align: left; }
 .chapter-menu img { object-fit: cover; border-radius: .3rem; }

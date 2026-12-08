@@ -10,6 +10,7 @@ import AccountAction from './components/Auth/AccountAction';
 import EmailVerification from './components/Auth/EmailVerification';
 import RankedTrial from './components/RankedTrial';
 import GameLoadBoundary from './components/GameLoadBoundary';
+import GameInfo from './components/GameInfo';
 import { combatAudio, defaultAudioPreferences } from './game/CombatAudio';
 import { usePendingRuns } from './context/usePendingRuns';
 import { roadAt, roads } from './game/roads';
@@ -152,6 +153,7 @@ export default function App() {
           </div>
         </section>
         <section className="field-notes" aria-label="How the quest works"><article><span>01</span><h2>Words become strikes</h2><p>Type an approaching enemy’s word. The final letter lands the blow. No Enter required.</p></article><article><span>02</span><h2>Choose your allies</h2><p>Complete an ally’s word for a shield, more time, or another chance to survive.</p></article><article><span>03</span><h2>Face the sentence</h2><p>Clear the road to summon its lord. Type the sentence to break through its defenses.</p></article></section>
+        <GameInfo />
       </>}
     </main>
     <footer><span>TypeSlayer / Delfrost chronicles</span><a href="/licenses/credits.md">Asset credits</a><button onClick={() => setModal('privacy')}>Your data</button></footer>
