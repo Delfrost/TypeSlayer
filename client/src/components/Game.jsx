@@ -342,8 +342,9 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLe
               <span className="minions-closest-hint">Shared words hit together</span>
             </div>
 
-            {/* Scrollable list of approaching words */}
-            <div className="minions-scroll-rack">
+            <p className="battlefield-instruction">Read the words above enemies on the battlefield, then type here to strike.</p>
+            {/* Keep canvas targets available to screen readers without growing the console. */}
+            <div className="battlefield-targets" aria-label="Battlefield targets">
               {activeWords.length === 0 ? (
                 <div className="minions-empty-state">
                   <span> Stone road is clear...</span>

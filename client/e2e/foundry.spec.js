@@ -39,7 +39,7 @@ test('the Foundry plays from the opening shot through three Sentinel phases and 
   let count = 0;
   let linkedPack = false;
   while (count < roadAt(6).kills) {
-    await expect(word).toBeVisible({ timeout: 12000 });
+    await expect(word).toBeAttached({ timeout: 12000 });
     const name = await word.textContent();
     const matches = page.locator(`.minion-word-row:not(.row-ally)[data-word="${name}"]`);
     const linkSize = await matches.count();
