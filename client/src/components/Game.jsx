@@ -11,6 +11,7 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLe
   const gameRef = useRef(null);
   const inputRef = useRef(null);
   const bridgeRef = useRef({});
+  const previousWords = useRef([]);
   const cinematicContinuation = useRef(null);
   const skipCinematics = useRef(false);
 
@@ -86,7 +87,15 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLe
     if (gameRef.current) {
       Object.assign(bridgeRef.current, {
         onWordsUpdate: (words) => {
+          const previous = previousWords.current;
+          previousWords.current = words;
           setActiveWords(words);
+          setCurrentInput(input => {
+            const prefix = input.trim().toLowerCase();
+            const hadTarget = prefix && previous.some(item => item.word.toLowerCase().startsWith(prefix));
+            const hasTarget = words.some(item => item.word.toLowerCase().startsWith(prefix));
+            return hadTarget && !hasTarget ? '' : input;
+          });
         },
         onBossUpdate: (boss) => {
           setBossState(boss);
@@ -171,7 +180,11 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLe
         }
       }
     } else {
-      if (e.key === 'Escape') {
+      if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+        e.preventDefault();
+        if (currentInput.trim()) bridgeRef.current.typeWord?.(currentInput.trim().toLowerCase());
+        setCurrentInput('');
+      } else if (e.key === 'Escape') {
         setCurrentInput('');
       }
     }
@@ -387,7 +400,7 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLe
                 spellCheck="false"
               />
               <div className="input-instant-hint">
-                 Auto-slay on word completion — No Enter needed!
+                 Auto-slay on completion · Enter or Escape clears input
               </div>
             </div>
           </div>

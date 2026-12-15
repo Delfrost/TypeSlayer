@@ -62,7 +62,7 @@ body{margin:0;background:#121713;color:var(--paper);font-family:Georgia,serif}
   background:#0a0f0a;
 }
 .slayer-site .game-canvas canvas{display:block}
-.slayer-site .typing-console-panel{height:100%;max-height:66svh;overflow:auto}
+.slayer-site .typing-console-panel{height:100%;max-height:none;overflow:visible}
 .slayer-site .console-typing-input{width:100%;min-width:0}
 .practice-roads{display:flex;gap:10px;flex-wrap:wrap}
 .training-prompt{font:clamp(20px,4vw,28px)/1.6 monospace;overflow-wrap:anywhere}
@@ -186,3 +186,13 @@ body{margin:0;background:#121713;color:var(--paper);font-family:Georgia,serif}
 .enemy-kind { text-align: right; color: #c3d2dc; line-height: 1.1; }
 .relic-description { display: block; color: #d8ef9f; font-size: .7rem; line-height: 1.15; }
 .minion-row-left:has(.relic-description) { display: block; }
+
+/* Keep target words readable when the console is narrow or the viewport is short. */
+.slayer-site .console-minions-card { min-height: 0; overflow: visible; }
+.slayer-site .minions-scroll-rack { min-height: 10rem; max-height: 24rem; }
+.slayer-site .minion-word-row { display: grid; gap: .35rem; flex-shrink: 0; min-width: 0; }
+.slayer-site .minion-row-left { min-width: 0; }
+.slayer-site .minion-word-text { overflow-wrap: anywhere; line-height: 1.5; }
+.slayer-site .minion-row-right { display: flex; align-items: center; justify-content: flex-end; }
+.slayer-site .console-input-section, .slayer-site .minions-header-row { flex-shrink: 0; }
+.slayer-site .minions-header-row { flex-wrap: wrap; gap: .35rem; }
