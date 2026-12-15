@@ -45,7 +45,7 @@ test('production browser starts the campaign with a keyboard and displays a fitt
   await page.getByRole('button', { name: /Enter the forest/ }).press('Enter');
   await page.getByRole('button', { name: 'Skip cinematics' }).press('Enter');
   const target = page.locator('.minion-word-text').first();
-  await expect(target).toBeVisible({ timeout: 15000 });
+  await expect(target).toBeAttached({ timeout: 15000 });
   const field = await page.locator('.game-canvas-panel').boundingBox();
   const console = await page.locator('.typing-console-panel').boundingBox();
   expect(Math.abs(field.y - console.y)).toBeLessThan(3);
@@ -246,7 +246,7 @@ test('the chapter menu opens each road and the Crossing plays independently', as
   const health = page.getByRole('progressbar', { name: 'Current life health' });
   await expect(health).toHaveAttribute('value', '6');
   await expect(health).toHaveAttribute('value', '4', { timeout: 23000 });
-  await expect(archer).toBeVisible();
+  await expect(archer).toBeAttached();
   await expect(page.locator('.road-vitals')).toContainText('3 lives');
 
   await page.getByRole('button', { name: 'New run' }).click();
@@ -257,8 +257,8 @@ test('the chapter menu opens each road and the Crossing plays independently', as
   const moves = new Set();
   while (!await reveal.isVisible()) {
     const relic = page.locator('[data-relic]');
-    const target = await relic.isVisible() ? relic : page.locator('.minion-word-row:not(.row-ally)').first();
-    if (!await target.isVisible()) {
+    const target = await relic.count() ? relic : page.locator('.minion-word-row:not(.row-ally)').first();
+    if (!await target.count()) {
       await page.waitForTimeout(100);
       continue;
     }

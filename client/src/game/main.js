@@ -1395,6 +1395,25 @@ spawnHealerAlly() {
     if (!this.gameState.gameOver) {
       this.updateStatusDisplay();
 
+      // Give nearby enemies first choice of label position when lanes converge.
+      const labels = [];
+      this.enemyGroup.getChildren()
+        .filter(enemy => enemy.active && enemy.y >= 0 && !enemy.getData('isBoss') && !enemy.getData('matched'))
+        .sort((a, b) => b.y - a.y)
+        .forEach(enemy => {
+          const text = enemy.wordText;
+          const width = text.width;
+          const height = text.height;
+          const x = Phaser.Math.Clamp(enemy.x, width / 2 + 4, 796 - width / 2);
+          let y = Math.max(height / 2 + 4, enemy.y - 44);
+          const overlaps = () => labels.some(label => Math.abs(label.x - x) < (label.width + width) / 2 + 4
+            && Math.abs(label.y - y) < (label.height + height) / 2 + 4);
+          while (overlaps() && y > height * 1.5 + 8) y -= height + 4;
+          while (overlaps()) y += height + 4;
+          text.setPosition(x, y);
+          labels.push({ x, y, width, height });
+        });
+
       this.bridgeSyncTimer = (this.bridgeSyncTimer || 0) + (delta || 16);
       if (this.bridgeSyncTimer > 250) {
         this.bridgeSyncTimer = 0;

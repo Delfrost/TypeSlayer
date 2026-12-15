@@ -68,3 +68,13 @@ it('still clears and attacks on a complete word without Enter', async () => {
   expect(bridge.typeWord).toHaveBeenCalledWith('frost');
   expect(input.value).toBe('');
 });
+
+it('keeps battlefield targets in one accessible list as enemies accumulate', async () => {
+  await act(async () => bridge.onWordsUpdate(Array.from({ length: 30 }, (_, id) => ({
+    id: String(id), word: 'frost', type: 'Briar Hound'
+  }))));
+  expect(host.querySelectorAll('.battlefield-targets')).toHaveLength(1);
+  expect(host.querySelectorAll('.battlefield-targets .minion-word-row')).toHaveLength(30);
+  expect(host.querySelector('.minions-count-label').textContent).toContain('30');
+  expect(host.querySelector('.minions-scroll-rack')).toBeNull();
+});
