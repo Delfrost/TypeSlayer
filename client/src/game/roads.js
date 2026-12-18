@@ -1,4 +1,4 @@
-import { campaignStory, campaignEnding } from './campaignStory.js';
+import { campaignStory } from './campaignStory.js';
 import { foundry } from './foundry.js';
 
 export const LIFE_HEALTH = 6;
@@ -6,7 +6,7 @@ export const HIT_DAMAGE = { bow: 2, slash: 3, hex: 3, boss: LIFE_HEALTH };
 export const ENEMIES = {
   hound: { key: 'hound', name: 'Briar Hound', color: '#a9d486', points: 10, speed: 49, attack: 'slash' },
   swordsman: { key: 'swordsman', name: 'Grave Swordsman', color: '#c7dcf0', points: 20, speed: 40, attack: 'slash' },
-  archer: { key: 'archer', name: 'Reed Archer', color: '#edb772', points: 30, speed: 46, attack: 'bow', range: 0.61, cadence: 3300 },
+  archer: { key: 'archer', name: 'Reed Archer', color: '#edb772', points: 30, speed: 46, attack: 'bow', range: 0.61, cadence: 4000 },
   hex: { key: 'hex', name: 'Hexbinder', color: '#e8b6ff', points: 35, speed: 37, attack: 'hex', range: 0.68, cadence: 4600 }
 };
 
@@ -45,7 +45,8 @@ export const roads = [
       sprite: `${art}/${road.id}.png`,
       shots: {
         arrival: { image, title: road.title, line: story.arrival, action: 'Enter chapter' },
-        reveal: { image, portrait: `${art}/${road.id}.png`, title: road.boss, line: story.boss, action: 'Face the boss' }
+        reveal: { image, portrait: `${art}/${road.id}.png`, title: road.boss, line: story.boss, action: 'Face the boss' },
+        dawn: { image: index === 4 ? art + '/dawn.webp' : image, title: story.endingTitle, line: story.ending, action: 'Finish chapter' }
       }
     };
   }),
@@ -55,15 +56,13 @@ export const roads = [
 ].map(road => ({
   ...road,
   kills: 7 + road.level * 2,
-  spawnRate: 2400 - road.level * 170,
+  spawnRate: road.level >= 5 ? 2150 - (road.level - 5) * 120 : 2400 - road.level * 170,
+  maxActiveEnemies: road.level >= 5 ? 3 : 4,
+  linkedEvery: road.level <= 3 ? 3 : 0,
+  allySpawnChance: Math.min(0.25, 0.15 + (road.level - 1) * 0.02),
   relicIcon: `${art}/relic-${road.level}.png`,
   weapons: road.weapons.map((item, index) => ({ ...item, combo: (index + 1) * 3 }))
 }));
-
-export const dawnShot = {
-  image: `${art}/dawn.webp`, title: 'Delfrost at dawn',
-  line: campaignEnding.victory, action: 'Finish chapter'
-};
 
 export function roadAt(level) {
   return roads[level - 1];

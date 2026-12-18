@@ -37,23 +37,22 @@ test('the Foundry plays from the opening shot through three Sentinel phases and 
   const combo = page.locator('.foundry-combo-title [role="status"]');
   const comboMilestones = new Map([[3, 'Frostblade'], [6, 'Stormbow'], [9, 'Tempest Break']]);
   let count = 0;
-  let linkedPack = false;
+  const prompts = new Set();
   while (count < roadAt(6).kills) {
     await expect(word).toBeAttached({ timeout: 12000 });
     const name = await word.textContent();
-    const matches = page.locator(`.minion-word-row:not(.row-ally)[data-word="${name}"]`);
-    const linkSize = await matches.count();
-    if (linkSize > 1) linkedPack = true;
-    const previous = count;
-    count += linkSize;
+    expect(name).toMatch(/^[a-z]+(?: [a-z]+){1,2}$/);
+    expect(name.length).toBeLessThanOrEqual(20);
+    expect(prompts.has(name)).toBe(false);
+    prompts.add(name);
+    const matches = page.locator('.minion-word-row:not(.row-ally)[data-word="' + name + '"]');
+    await expect(matches).toHaveCount(1);
     await normal.pressSequentially(name, { delay: 18 });
     await expect(matches).toHaveCount(0);
-    const crossed = [...comboMilestones].find(([threshold]) => previous < threshold && count >= threshold);
-    const move = crossed?.[1];
-    if (previous >= 9) continue;
-    await expect(combo).toHaveText(move ? `${count} · ${move}` : String(count));
+    count++;
+    const move = comboMilestones.get(count);
+    if (count <= 9) await expect(combo).toHaveText(move ? count + ' · ' + move : String(count));
   }
-  expect(linkedPack).toBe(true);
   await assertShot('Frostforged Sentinel', 'reveal', 'Face the Sentinel');
 
   const boss = page.getByRole('textbox', { name: 'Type the boss sentence' });

@@ -4,11 +4,12 @@ import { Simulate } from 'react-dom/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Game from './Game.jsx';
 import { initializeGame } from '../game/main.js';
+import { combatAudio } from '../game/CombatAudio';
 
 vi.mock('../game/main.js', () => ({ initializeGame: vi.fn(), destroyGame: vi.fn() }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('../game/CombatAudio', () => ({
-  combatAudio: { preferences: {}, startMusic: vi.fn(), stopMusic: vi.fn(), setPaused: vi.fn() }
+  combatAudio: { preferences: {}, unlock: vi.fn(), startMusic: vi.fn(), stopMusic: vi.fn(), setPaused: vi.fn(), setCinematic: vi.fn() }
 }));
 
 let root;
@@ -77,4 +78,9 @@ it('keeps battlefield targets in one accessible list as enemies accumulate', asy
   expect(host.querySelectorAll('.battlefield-targets .minion-word-row')).toHaveLength(30);
   expect(host.querySelector('.minions-count-label').textContent).toContain('30');
   expect(host.querySelector('.minions-scroll-rack')).toBeNull();
+});
+
+it('starts the chapter score and clears it when a shot is skipped', () => {
+  expect(combatAudio.setCinematic).toHaveBeenCalledWith('arrival', 1);
+  expect(combatAudio.setCinematic).toHaveBeenCalledWith(null);
 });

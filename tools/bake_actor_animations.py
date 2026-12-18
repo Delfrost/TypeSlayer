@@ -23,7 +23,7 @@ RIGS = {
               [(34, 42), (31, 63), (37, 85)]],
         jaw=[(60, 76), (65, 79)], trim=[(44, 15), (21, 29), (76, 23)]),
     'swordsman': dict(
-        style='sweep', gait=(23, 6), head=(57, 29), body=(58, 52),
+        style='sweep', gait=(21, 3.5), walk_sway=.65, head=(57, 29), body=(58, 52),
         legs=[[(47, 62), (33, 76), (23, 96)], [(65, 65), (77, 78), (88, 96)]],
         arms=[[(46, 38), (35, 45), (43, 46)], [(76, 37), (78, 49), (56, 51)]],
         prop=(0, [(4, 3), (13, 13), (30, 32), (25, 47), (49, 43), (53, 53)], [1])),
@@ -133,8 +133,9 @@ def pose(rig, clip, frame):
         lean = math.sin(gait) * 2.2
         weight = 2.6
         if 'gait' in rig:
-            lift *= 1.55
-            lean *= 1.65
+            sway = rig.get('walk_sway', 1)
+            lift *= 1.55 * sway
+            lean *= 1.65 * sway
     elif clip in ('attack', 'cast'):
         # Draw back, commit, hold the release for a frame, then settle.
         effort = sample([(0, 0), (5, -.78), (6, -1), (8, 1), (9, 1), (12, .36), (16, 0)], frame)

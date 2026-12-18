@@ -37,7 +37,7 @@
       "width": 100,
       "height": 94,
       "originY": 0.5,
-      "stride": 23,
+      "stride": 21,
       "clips": {
         "idle": [
           0,

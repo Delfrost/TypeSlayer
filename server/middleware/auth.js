@@ -21,6 +21,7 @@ function clearSession(res) {
 }
 
 async function protect(req, res, next) {
+  res.set('Cache-Control', 'no-store');
   const header = req.get('Cookie') || '';
   const token = header.split(';').map(part => part.trim())
     .find(part => part.startsWith(SESSION_COOKIE + '='))?.slice(SESSION_COOKIE.length + 1);

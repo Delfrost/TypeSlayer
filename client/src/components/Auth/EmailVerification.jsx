@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
+import { accountError } from './accountError.js';
 
 export default function EmailVerification({ token, onVerified }) {
   const [busy, setBusy] = useState(false);
@@ -17,7 +18,7 @@ export default function EmailVerification({ token, onVerified }) {
         setMessage('Check your inbox for a new verification link.');
       }
     } catch (error) {
-      setMessage(error.response?.data?.error || 'Email verification is unavailable. Try again.');
+      setMessage(accountError(error, 'Email verification is unavailable. Try again.'));
     } finally {
       setBusy(false);
     }

@@ -170,6 +170,8 @@ test('the campaign plays all six story chapters, their bosses, and their relics 
   const boss = page.getByRole('textbox', { name: 'Type the boss sentence' });
   const result = page.locator('.run-result');
   const arrivals = new Set();
+  const endings = new Set();
+  const lateRoadPhrases = new Set();
   const bosses = new Set();
   const relics = new Set();
   let strikes = 0;
@@ -182,6 +184,7 @@ test('the campaign plays all six story chapters, their bosses, and their relics 
       const image = scene.locator('img').first();
       await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
       if (id === 'arrival') arrivals.add(title);
+      if (id === 'dawn') endings.add(title);
       if (id === 'reveal') {
         bosses.add(title);
         const portrait = scene.locator('.shot-portrait');
@@ -206,6 +209,10 @@ test('the campaign plays all six story chapters, their bosses, and their relics 
       await page.keyboard.type(line, { delay: 10 });
       strikes++;
     } else if (word && await normal.isVisible()) {
+      if (!relic && arrivals.size >= 5) {
+        expect(word).toMatch(/^[a-z]+(?: [a-z]+){1,2}$/);
+        lateRoadPhrases.add(arrivals.size);
+      }
       await normal.press('Escape');
       await normal.pressSequentially(word, { delay: 20 });
       if (relic) relics.add(relic);
@@ -218,6 +225,8 @@ test('the campaign plays all six story chapters, their bosses, and their relics 
   await expect(result).toContainText('6 / 6');
   await expect(result.locator('dt', { hasText: 'Relics collected' }).locator('xpath=following-sibling::dd')).toHaveText('6');
   expect(arrivals.size).toBe(6);
+  expect(endings.size).toBe(6);
+  expect([...lateRoadPhrases]).toEqual([5, 6]);
   expect(bosses.size).toBe(6);
   expect(relics.size).toBe(6);
   expect(strikes).toBe(21);
@@ -312,4 +321,64 @@ test('untimed boss practice and the audio controls work', async ({ page }) => {
   await page.waitForTimeout(24000);
   await expect(prompt).toHaveText(text);
   await expect(page.getByRole('heading', { name: 'Quest ended' })).toHaveCount(0);
+});
+
+test('the Ashen Court soundtrack plays and minions enter one at a time with fresh prompts', async ({ page }) => {
+  await page.addInitScript(() => {
+    const pitches = [];
+    const setPitch = AudioParam.prototype.setValueAtTime;
+    const createOscillator = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      const oscillator = createOscillator.call(this);
+      oscillator.frequency.setValueAtTime = function (frequency, time) {
+        pitches.push(frequency);
+        return setPitch.call(this, frequency, time);
+      };
+      return oscillator;
+    };
+    window.testCinematicPitches = pitches;
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Choose a chapter' }).click();
+  await page.getByRole('dialog', { name: 'Story chapters' }).getByRole('button', { name: /The Ashen Court/ }).click();
+  const enter = page.getByRole('button', { name: 'Enter chapter' });
+  await expect(enter).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.testCinematicPitches.length)).toBeGreaterThanOrEqual(8);
+  const rows = page.locator('.minion-word-row:not(.row-ally)');
+  await expect(rows).toHaveCount(0);
+  await enter.click();
+  await expect(rows.first()).toBeAttached({ timeout: 10000 });
+  await expect(rows).toHaveCount(1);
+  const firstWord = await rows.first().getAttribute('data-word');
+  await expect(rows).toHaveCount(4, { timeout: 14000 });
+  const wave = await rows.evaluateAll(items => items.map(item => item.dataset.word));
+  expect(new Set(wave).size).toBe(4);
+  expect(wave.every(word => /^[a-z]+$/.test(word))).toBe(true);
+  await page.getByRole('button', { name: 'New run' }).click();
+  await enter.click();
+  await expect(rows.first()).toBeAttached({ timeout: 10000 });
+  expect(await rows.first().getAttribute('data-word')).not.toBe(firstWord);
+});
+
+test('late bosses use a different prompt for every ward', async ({ page }) => {
+  test.setTimeout(140000);
+  await page.goto('/');
+  for (const [level, wards] of [[4, 5], [5, 6], [6, 3]]) {
+    await page.getByRole('button', { name: 'Practice a boss' }).click();
+    await page.getByRole('button', { name: 'Road ' + level, exact: true }).click();
+    const input = page.getByRole('textbox', { name: 'Type the boss sentence' });
+    const remaining = page.locator('.boss-char-remaining');
+    const prompts = new Set();
+    for (let ward = 0; ward < wards; ward++) {
+      await expect(remaining).not.toBeEmpty();
+      const line = await remaining.textContent();
+      expect(prompts.has(line)).toBe(false);
+      prompts.add(line);
+      await input.focus();
+      await page.keyboard.type(line, { delay: 8 });
+      if (ward < wards - 1) await expect(remaining).not.toHaveText(line);
+    }
+    await expect(page.getByRole('heading', { name: 'Practice complete' })).toBeVisible();
+    await page.getByRole('button', { name: 'Home', exact: true }).click();
+  }
 });

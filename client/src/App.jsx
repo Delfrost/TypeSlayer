@@ -156,7 +156,7 @@ export default function App() {
         <GameInfo />
       </>}
     </main>
-    <footer><span>TypeSlayer / Delfrost chronicles</span><a href="/licenses/credits.md">Asset credits</a><button onClick={() => setModal('privacy')}>Your data</button></footer>
+    <footer><span>TypeSlayer / Delfrost chronicles</span>{!playing && <a href="/licenses/credits.md">Asset credits</a>}<button onClick={() => setModal('privacy')}>Your data</button></footer>
     {modal && <div className="dialog-backdrop"><section className="site-dialog" role="dialog" aria-modal="true" aria-label={dialogLabels[modal]}><button className="dialog-close" aria-label="Close dialog" onClick={() => setModal(null)}>×</button>
       {modal === 'login' && <LoginForm onClose={() => { setModal(resumeRanked ? 'ranked' : null); setResumeRanked(false); }} onSwitchToRegister={() => setModal('register')} onForgotPassword={() => setModal('recover')} />}
       {modal === 'register' && <RegisterForm onClose={() => { setModal(resumeRanked ? 'ranked' : null); setResumeRanked(false); }} onSwitchToLogin={() => setModal('login')} />}

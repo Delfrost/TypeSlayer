@@ -3,7 +3,7 @@ import { AnimatedActor } from './AnimatedActor.js';
 
 /**
  * Represents a single enemy in the game.
- * Walks stone paths with a readable word from spawn.
+ * Walks stone paths with a readable word once the enemy enters the arena.
  */
 export class Enemy extends AnimatedActor {
   constructor(scene, path, enemyType, word) {
@@ -43,10 +43,10 @@ export class Enemy extends AnimatedActor {
 
   /**
    * Creates the text display hovering above the enemy head.
-   * The word stays readable throughout the enemy's approach.
+   * Wait for room above the sprite before drawing the label at the top edge.
    */
   createWordText() {
-    this.wordText = this.scene.add.text(this.x, this.y - 40, this.word.toUpperCase(), {
+    this.wordText = this.scene.add.text(this.x, this.wordLabelY, this.word.toUpperCase(), {
       fontSize: "18px",
       fontFamily: "Courier New, monospace",
       fill: "#ffffff",
@@ -54,9 +54,17 @@ export class Enemy extends AnimatedActor {
       padding: { x: 6, y: 3 },
       stroke: this.enemyType.color,
       strokeThickness: 1
-    }).setOrigin(0.5).setDepth(5);
+    }).setOrigin(0.5).setDepth(5).setVisible(false);
 
     this.setData('wordText', this.wordText);
+  }
+
+  get wordLabelY() {
+    return this.y - 44;
+  }
+
+  get canShowWordLabel() {
+    return this.wordLabelY - this.wordText.height / 2 >= 4;
   }
 
   /**
@@ -85,7 +93,6 @@ export class Enemy extends AnimatedActor {
         const t = tw.targets[0].t;
         const position = this.path.getPoint(t);
         this.moveAlong(position.x, position.y);
-        this.wordText.setPosition(position.x, this.y - 40);
         this.healthTrack.setPosition(position.x, this.y - 24);
         this.healthFill.setPosition(position.x - 16, this.y - 24);
         this.updatePathProgress(t / end);

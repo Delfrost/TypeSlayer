@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import { accountError } from '../components/Auth/accountError.js';
 
 const AuthContext = createContext(null);
 
@@ -36,7 +37,8 @@ export function AuthProvider({ children }) {
       setUser(data.user);
       return { success: true };
     } catch (error) {
-      return { success: false, error: error.response?.data?.error || 'Could not sign in. Try again.' };
+      const fallback = endpoint === 'register' ? 'Could not create your account. Try again.' : 'Could not sign in. Try again.';
+      return { success: false, error: accountError(error, fallback) };
     }
   }
 
@@ -58,8 +60,8 @@ export function AuthProvider({ children }) {
       await axios.post('/auth/logout');
       invalidate();
       return { success: true };
-    } catch {
-      return { success: false, error: 'Could not sign out. Check your connection and try again.' };
+    } catch (error) {
+      return { success: false, error: accountError(error, 'Could not sign out. Check your connection and try again.') };
     }
   }
 

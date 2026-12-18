@@ -8,8 +8,9 @@ import { FxManager } from './FxManager.js';
 import { ACTIVE_WPM_VERSION, TypingSpeed } from './TypingSpeed.js';
 import { bossApproachMs, BOSS_HITS } from './bossPacing.js';
 import { combatAudio } from './CombatAudio.js';
-import { dawnShot, ENEMIES, HIT_DAMAGE, LIFE_HEALTH, nextHealth, roadAt, roads } from './roads.js';
+import { ENEMIES, HIT_DAMAGE, LIFE_HEALTH, nextHealth, roadAt, roads } from './roads.js';
 import { foundry } from './foundry.js';
+import { createRoadPrompts, promptsConflict } from './roadPrompts.js';
 
 // Friendly ally words that give bonuses
 const allyWords = {
@@ -26,8 +27,8 @@ const allyTypes = {
     name: "Light Healer",
     sprite: "🧙‍♀️",
     color: "#00ff88",
-    benefit: "extra_life",
-    message: "+1 Life!"
+    benefit: "heal",
+    message: "Health restored!"
   },
   sage: {
     name: "Wise Sage",
@@ -58,6 +59,7 @@ class PlayScene extends Phaser.Scene {
     this.practiceLevel = practiceLevel;
     this.chapterLevel = chapterLevel;
     this.road = roadAt(practiceLevel ?? chapterLevel ?? 1);
+    this.prompts = createRoadPrompts(this.road.level);
     this.reducedEffects = combatAudio.preferences.reducedEffects;
   }
 
@@ -74,8 +76,6 @@ class PlayScene extends Phaser.Scene {
         frameHeight: 64
     });
 
-    this.load.json('wordlist', '/words.json');
-    this.load.json('sentenceParts', '/sentence_parts.json');
     for (const road of roads) {
       AnimatedActor.preload(this, road.id);
       this.load.image(`relic-${road.level}`, road.relicIcon);
@@ -93,13 +93,6 @@ class PlayScene extends Phaser.Scene {
   }
 
   create() {
-    this.wordlist = this.cache.json.get('wordlist');
-    this.sentenceParts = this.cache.json.get('sentenceParts');
-    
-    if (!this.wordlist || !this.sentenceParts) {
-      console.error("🔥 FATAL ERROR: Word list or sentence parts JSON not found!");
-      return; 
-    }
     this.createArrowTexture();
 
     // --- PLAYER ANIMATIONS ---
@@ -136,7 +129,6 @@ class PlayScene extends Phaser.Scene {
       lives: 3,
       health: LIFE_HEALTH,
       gameOver: false,
-      spawnRate: this.road.spawnRate,
       wordsTyped: 0,
       correctWords: 0,
       alliesHelped: 0,
@@ -157,7 +149,6 @@ class PlayScene extends Phaser.Scene {
       maxCombo: 0,
       shield: false,
       timeSlowActive: false,
-      allySpawnChance: 0.15,
       healerSpawnedThisLevel: false,
       lastAllySpawnTime: 0,
       weaponStreak: 0
@@ -206,58 +197,25 @@ class PlayScene extends Phaser.Scene {
     this.player = new Player(this, 400, 650); 
     this.publishHealth();
 
-    if (!this.practiceLevel) {
-      this.startGame();
-      this.updateBossProgress();
-    }
-
-    if (this.enemyTimer) {
-      this.enemyTimer.paused = true;
-    }
+    if (!this.practiceLevel) this.updateBossProgress();
     
     this.player.playIntroSequence(() => {
       if (this.practiceLevel) {
         this.spawnBoss();
         return;
       }
-      if (this.enemyTimer) {
-        this.enemyTimer.paused = false; 
-        this.enemyTimer.delay = this.gameState.spawnRate; 
-      }
+      this.startWave();
       this.showNotification("TYPE TO SURVIVE!", '#ff0000', 2000);
     });
 
   }
 
-  getWordsForLevel(level) {
-      if (level === foundry.level) return foundry.words;
-      if (level >= 5) {
-        return this.wordlist.expert;
-      }
-      if (level >= 4) {
-        return this.wordlist.hard;
-      }
-      if (level >= 2) {
-        return this.wordlist.medium;
-      }
-      return this.wordlist.easy;
-    }
-
-  generateBossSentence(level) {
-    if (!this.bossPromptDeck?.length || this.promptDeckLevel !== level) {
-      const mode = this.practiceLevel ? 'practice' : 'campaign';
-      this.bossPromptDeck = Phaser.Utils.Array.Shuffle([...this.sentenceParts[mode][level - 1]]);
-      this.promptDeckLevel = level;
-    }
-    return this.bossPromptDeck.pop();
-  }
-    
-
-  startGame() {
-    this.bossSpawnPending = false;
+  startWave() {
+    this.gameState.healerSpawnedThisLevel = false;
+    this.gameState.lastAllySpawnTime = -Infinity;
     // Start enemy spawning with magical timing
     this.enemyTimer = this.time.addEvent({
-      delay: this.gameState.spawnRate,
+      delay: this.road.spawnRate,
       callback: this.spawnEnemy,
       callbackScope: this,
       loop: true
@@ -282,8 +240,10 @@ class PlayScene extends Phaser.Scene {
       return;
     }
 
-    const remaining = this.gameState.enemiesPerBoss - this.gameState.enemiesKilled - this.enemyGroup.getLength();
-    if (remaining > 0) this.spawnEnemyPack(remaining);
+    const active = this.enemyGroup.getLength();
+    const remaining = this.gameState.enemiesPerBoss - this.gameState.enemiesKilled - active;
+    const available = Math.min(remaining, this.road.maxActiveEnemies - active);
+    if (available > 0) this.spawnEnemyPack(available);
   }
 
   checkAndSpawnBoss() {
@@ -296,6 +256,7 @@ class PlayScene extends Phaser.Scene {
 
     if (remainingMinions.length === 0) {
       if (this.enemyTimer) this.enemyTimer.paused = true;
+      if (this.allyTimer) this.allyTimer.paused = true;
       this.bossSpawnPending = true;
       this.time.delayedCall(600, () => {
         this.bossSpawnPending = false;
@@ -319,7 +280,7 @@ class PlayScene extends Phaser.Scene {
     if (this.allyGroup.getLength() >= 1) return;
 
     // Check the random chance
-    if (Math.random() <= this.gameState.allySpawnChance) {
+    if (Math.random() <= this.road.allySpawnChance) {
       this.spawnAlly();
     }
   }
@@ -329,11 +290,9 @@ class PlayScene extends Phaser.Scene {
     const allyTypeName = Phaser.Utils.Array.GetRandom(allyTypeNames);
     const allyType = allyTypes[allyTypeName];
 
-    // Update the last spawn time
+    const word = this.chooseAllyWord();
+    if (!word) return;
     this.gameState.lastAllySpawnTime = this.time.now;
-    // Get word for ally
-    const currentWords = allyWords[Math.min(this.gameState.level, 5)] || allyWords[1];
-    const word = Phaser.Utils.Array.GetRandom(currentWords);
 
     // Spawn from right side of screen
     const startX = 850;
@@ -390,8 +349,8 @@ class PlayScene extends Phaser.Scene {
 
 spawnHealerAlly() {
   const allyType = allyTypes['healer'];
-  const currentWords = allyWords[this.gameState.level] || allyWords[1];
-  const word = Phaser.Utils.Array.GetRandom(currentWords);
+  const word = this.chooseAllyWord();
+  if (!word) return false;
 
   const startX = 850;
   const startY = Phaser.Math.Between(150, 400);
@@ -435,19 +394,29 @@ spawnHealerAlly() {
   ally.setData('tween', tween);
   this.showNotification("A healer comes to your aid!", allyType.color, 2000);
   this.syncWordsToBridge();
+  return true;
 }
 
 // client/src/game/main.js -> in PlayScene
+  unavailablePrompts() {
+    const active = [...this.enemyGroup.getChildren(), ...this.allyGroup.getChildren()]
+      .filter(target => target.active && !target.getData('matched'))
+      .map(target => target.getData('word').toLowerCase());
+    return [...active, this.road.relic[1]];
+  }
+
+  chooseAllyWord() {
+    const blocked = this.unavailablePrompts();
+    const words = allyWords[Math.min(this.road.level, 5)];
+    return Phaser.Utils.Array.GetRandom(words.filter(word => !blocked.some(prompt => promptsConflict(word, prompt))));
+  }
+
   spawnEnemyPack(remaining) {
     const { packs, level } = this.gameState;
     const lanes = Phaser.Utils.Array.Shuffle([...levelData[level].paths]);
-    const pairEvery = level >= 4 ? 2 : 3;
-    const size = (packs + 1) % pairEvery === 0 ? (level >= 4 ? 3 : 2) : 1;
-    const activeWords = [...this.enemyGroup.getChildren(), ...this.allyGroup.getChildren()]
-      .filter(target => !target.getData('matched')).map(target => target.getData('word'));
-    const candidates = this.getWordsForLevel(level)
-      .filter(word => ![...activeWords, this.road.relic[1]].some(active => active.startsWith(word) || word.startsWith(active)));
-    const word = Phaser.Utils.Array.GetRandom(candidates);
+    const { linkedEvery } = this.road;
+    const size = linkedEvery && (packs + 1) % linkedEvery === 0 ? 2 : 1;
+    const word = this.prompts.minion(this.unavailablePrompts());
     if (!word) return;
 
     lanes.slice(0, Math.min(remaining, size)).forEach((path, index) => {
@@ -489,7 +458,7 @@ spawnHealerAlly() {
     this.typingSpeed.endBurst();
     this.gameState.bossActive = true;
     const bossHp = this.road.phases?.length ?? BOSS_HITS[this.road.level - 1];
-    const line = this.road.phases?.[0].sentence ?? this.generateBossSentence(this.road.level);
+    const line = this.prompts.boss();
     const boss = new AnimatedActor(this, 400, 218, this.road.id);
     this.add.existing(boss);
     const wordText = this.add.text(400, 102, line, {
@@ -542,7 +511,7 @@ spawnHealerAlly() {
       onComplete: () => {
         if (!boss.getData('matched') && !this.gameState.gameOver) {
           this.bossAttack(boss, phase, () => {
-            if (!this.gameState.gameOver && boss.active) this.retreatBoss(boss, wordText, false);
+            if (!this.gameState.gameOver && boss.active) this.retreatBoss(boss, wordText);
           });
         }
       }
@@ -646,28 +615,36 @@ spawnHealerAlly() {
     });
   }
 
-  retreatBoss(boss, wordText, generateNewWord = true) {
+  retreatBoss(boss, wordText) {
     this.typingSpeed.endBurst();
     boss.setData({ matched: true, charging: false });
     this.bridge?.onBossUpdate?.({ active: true, name: this.road.boss, sentence: '', typedCount: 0, retreating: true });
     const position = { y: boss.y };
-    this.tweens.add({
+    const recoils = boss.y > 218;
+    const reduced = combatAudio.preferences.reducedEffects;
+    boss.getData('tween')?.stop();
+    const retreat = this.tweens.add({
       targets: position,
       y: 218,
       delay: boss.recoveryRemaining,
       duration: 850,
       ease: 'Quad.easeOut',
-      onUpdate: () => {
-        boss.moveAlong(400, position.y, -1);
+      onUpdate: tween => {
+        if (recoils && !reduced) {
+          boss.setPosition(400, position.y);
+          const progress = tween.progress;
+          boss.setRotation(-0.1 * Math.sin(Math.PI * progress) * (1 - progress));
+        } else {
+          boss.moveAlong(400, position.y, -1);
+        }
         wordText.setY(position.y - 116);
       },
       onComplete: () => {
         if (this.gameState.gameOver || !boss.active) return;
-        if (generateNewWord) {
-          const newLine = this.bossPhase(boss).sentence ?? this.generateBossSentence(this.road.level);
-          boss.setData('word', newLine);
-          wordText.setText(newLine);
-        }
+        boss.setRotation(0);
+        const newLine = this.prompts.boss(boss.getData('maxHp') - boss.getData('hp'));
+        boss.setData('word', newLine);
+        wordText.setText(newLine);
         this.bossTypedCount = 0;
         wordText.setAlpha(1);
         boss.setData('matched', false);
@@ -676,6 +653,7 @@ spawnHealerAlly() {
         this.approachBoss(boss, wordText);
       }
     });
+    boss.setData('tween', retreat);
   }
 
   typeWord(spellText) {
@@ -716,8 +694,9 @@ spawnHealerAlly() {
       if (enemies.length > 1) this.showNotification(`${enemies.length} linked enemies`, '#a5e8ff');
     }
 
-    this.gameState.wordsTyped++;
-    this.gameState.correctWords++;
+    const wordCount = word.split(' ').length;
+    this.gameState.wordsTyped += wordCount;
+    this.gameState.correctWords += wordCount;
     this.typingSpeed.endBurst();
     this.syncWordsToBridge();
     return true;
@@ -865,8 +844,7 @@ spawnHealerAlly() {
 
     // Apply ally benefit
     switch (benefit) {
-      case 'extra_life':
-        this.gameState.lives = Math.min(5, this.gameState.lives + 1);
+      case 'heal':
         this.gameState.health = LIFE_HEALTH;
         break;
 
@@ -1000,19 +978,10 @@ spawnHealerAlly() {
         this.time.delayedCall(900, () => this.gameOver(true));
       } else if (!this.chapterLevel && this.road.level < roads.length) {
         const nextLevel = this.road.level + 1;
-        this.time.delayedCall(1200, () => {
-          if (nextLevel === foundry.level) {
-            this.playShot('dawn', { ...dawnShot, action: 'Continue to the Foundry' }, () => this.levelUp(nextLevel));
-          } else {
-            this.levelUp(nextLevel);
-          }
-        });
+        const action = nextLevel === foundry.level ? 'Continue to the Foundry' : 'Continue to the next road';
+        this.time.delayedCall(1200, () => this.playShot('dawn', { ...this.road.shots.dawn, action }, () => this.levelUp(nextLevel)));
       } else {
-        const ending = this.road.shots.dawn ?? (this.road.level === 5 ? dawnShot : {
-          ...this.road.shots.arrival, title: 'Chapter complete',
-          line: `${this.road.boss} has fallen. The road lies open.`, action: 'Finish chapter'
-        });
-        this.time.delayedCall(1350, () => this.playShot('dawn', ending, () => this.gameOver(true)));
+        this.time.delayedCall(1350, () => this.playShot('dawn', this.road.shots.dawn, () => this.gameOver(true)));
       }
     } else {
       this.gameState.enemiesDefeated = (this.gameState.enemiesDefeated || 0) + 1;
@@ -1124,14 +1093,22 @@ spawnHealerAlly() {
     const impactAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y, enemy.x, impactY);
     this.playImpactSpark(enemy.x, impactY - 8, impactAngle, attackType === 'bow' || attackType === 'storm');
 
+    if (enemy.getData('isBoss')) {
+      if (!combatAudio.preferences.reducedEffects) {
+        const coolHit = ['frost', 'fusion', 'storm', 'bolt'].includes(attackType);
+        const tint = coolHit ? 0xaee9ff : 0xffdc98;
+        this.fxManager.playBossHit(enemy.x, impactY - 16)?.setTint(tint);
+        enemy.setTintFill(0xffffff);
+        this.cameras.main.flash(110, 255, 255, 255, true);
+        this.cameras.main.shake(180, 0.007, true);
+        this.time.delayedCall(140, () => { if (enemy.active) enemy.clearTint(); });
+      }
+    }
     if (newHp <= 0) {
       this.handleEnemyDefeat(enemy);
     } else if (enemy.getData('isBoss')) {
       enemy.react();
-      if (!combatAudio.preferences.reducedEffects) {
-        enemy.setTintFill(0xffdc98);
-        this.time.delayedCall(65, () => { if (enemy.active) enemy.clearTint(); });
-      }
+
       this.showNotification('Boss HP ' + newHp + '/' + enemy.getData('maxHp'), '#ff0088', 1000);
       const wordText = enemy.getData('wordText');
       wordText.setAlpha(0);
@@ -1224,6 +1201,7 @@ spawnHealerAlly() {
 
   levelUp(newLevel) {
     this.road = roadAt(newLevel);
+    this.prompts = createRoadPrompts(newLevel);
     this.gameState.level = newLevel;
     this.gameState.enemiesPerBoss = this.road.kills;
     this.gameState.packs = 0;
@@ -1232,14 +1210,8 @@ spawnHealerAlly() {
     this.resetWeaponStreak();
     this.bridge?.onRoadUpdate?.(this.road);
 
-    this.gameState.spawnRate = this.road.spawnRate;
-
-    // Increase ally spawn chance slightly each level
-    this.gameState.allySpawnChance = Math.min(0.25, 0.15 + (this.gameState.level * 0.02));
-
-    // Pause enemy spawning during transition
-    if (this.enemyTimer) this.enemyTimer.paused = true;
-    if (this.allyTimer) this.allyTimer.paused = true;
+    this.enemyTimer?.remove();
+    this.allyTimer?.remove();
 
     // Stop active tweens before clearing to prevent them from completing and dealing damage
     this.enemyGroup.getChildren().forEach(enemy => {
@@ -1270,15 +1242,8 @@ spawnHealerAlly() {
           this.rangeCircle.setVisible(true);
         }
 
-        // Update spawn timer and resume
-        if (this.enemyTimer) {
-          this.enemyTimer.delay = this.gameState.spawnRate;
-          this.enemyTimer.paused = false;
-        }
-        if (this.allyTimer) this.allyTimer.paused = false;
-
-        this.gameState.healerSpawnedThisLevel = false;
         this.gameState.enemiesKilled = 0;
+        this.startWave();
         this.updateBossProgress();
 
         this.showNotification("TYPE TO SURVIVE!", '#ff0000', 2000);
@@ -1293,8 +1258,7 @@ spawnHealerAlly() {
 
     // Spawn a healer if one hasn't been spawned this level
     if (this.gameState.lives > 0 && !this.gameState.healerSpawnedThisLevel) {
-      this.spawnHealerAlly();
-      this.gameState.healerSpawnedThisLevel = true;
+      this.gameState.healerSpawnedThisLevel = this.spawnHealerAlly();
     }
 
     if (this.gameState.lives <= 0) {
@@ -1398,14 +1362,16 @@ spawnHealerAlly() {
       // Give nearby enemies first choice of label position when lanes converge.
       const labels = [];
       this.enemyGroup.getChildren()
-        .filter(enemy => enemy.active && enemy.y >= 0 && !enemy.getData('isBoss') && !enemy.getData('matched'))
+        .filter(enemy => enemy.active && !enemy.getData('isBoss') && !enemy.getData('matched'))
         .sort((a, b) => b.y - a.y)
         .forEach(enemy => {
           const text = enemy.wordText;
+          text.setVisible(enemy.canShowWordLabel);
+          if (!text.visible) return;
           const width = text.width;
           const height = text.height;
           const x = Phaser.Math.Clamp(enemy.x, width / 2 + 4, 796 - width / 2);
-          let y = Math.max(height / 2 + 4, enemy.y - 44);
+          let y = enemy.wordLabelY;
           const overlaps = () => labels.some(label => Math.abs(label.x - x) < (label.width + width) / 2 + 4
             && Math.abs(label.y - y) < (label.height + height) / 2 + 4);
           while (overlaps() && y > height * 1.5 + 8) y -= height + 4;

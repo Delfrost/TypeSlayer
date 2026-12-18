@@ -38,6 +38,10 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLe
   const { user } = useAuth();
 
   const stopped = paused || blocked || Boolean(shot);
+  const cinematic = !paused && !blocked ? shot?.id : null;
+  useEffect(() => {
+    combatAudio.setCinematic(cinematic, road.level);
+  }, [cinematic, road.level]);
   useEffect(() => {
     bridgeRef.current.paused = stopped;
     bridgeRef.current.setPaused?.(stopped);
@@ -63,10 +67,12 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLe
   }, [stopped, result, bossState.active, focusInput]);
 
   const continueFromCinematic = (skip = false) => {
+    void combatAudio.unlock();
     if (skip) skipCinematics.current = true;
     const resume = cinematicContinuation.current;
     cinematicContinuation.current = null;
     setShot(null);
+    combatAudio.setCinematic(null);
     if (!paused && !blocked) combatAudio.setPaused(false);
     resume?.();
   };
@@ -252,10 +258,6 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLe
       <div className="typing-console-panel">
         {/* Console Header & Layout Swap Button */}
         <div className="console-header">
-          <div className="console-title">
-            <span className="console-icon"></span>
-            <span>SLAYER CONSOLE</span>
-          </div>
           <button 
             type="button" 
             className="layout-swap-btn" 
@@ -279,7 +281,6 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLe
               <div><strong>{weapon.combo} · {weapon.name}</strong><small>{weapon.effect}</small></div>
             </div>)}
           </div>
-          <small>Type consecutive enemy words without a typo or taking damage.</small>
         </div>}
 
         {/* Console Content: Boss Mode vs Minion Mode */}
@@ -339,10 +340,8 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLe
               <span className="minions-count-label">
                 ENEMIES ({activeWords.filter(item => !item.isAlly).length})
               </span>
-              <span className="minions-closest-hint">Shared words hit together</span>
             </div>
 
-            <p className="battlefield-instruction">Read the words above enemies on the battlefield, then type here to strike.</p>
             {/* Keep canvas targets available to screen readers without growing the console. */}
             <div className="battlefield-targets" aria-label="Battlefield targets">
               {activeWords.length === 0 ? (
@@ -395,14 +394,11 @@ const Game = ({ blocked, onHome, onRestart, onComplete, practiceLevel, chapterLe
                 value={currentInput}
                 onChange={handleInputChange}
                 onKeyDown={handleKeyDown}
-                placeholder="Type an enemy or relic word…"
+                placeholder="Type a battlefield word"
                 autoFocus={!stopped}
                 autoComplete="off"
                 spellCheck="false"
               />
-              <div className="input-instant-hint">
-                 Auto-slay on completion · Enter or Escape clears input
-              </div>
             </div>
           </div>
         )}

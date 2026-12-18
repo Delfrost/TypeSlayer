@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
+import { accountError } from './accountError.js';
 
 export default function AccountAction({ action, token, onDone }) {
   const [value, setValue] = useState('');
@@ -27,7 +28,7 @@ export default function AccountAction({ action, token, onDone }) {
         onDone();
       }
     } catch (error) {
-      setMessage(error.response?.data?.error || 'The request could not be completed. Try again.');
+      setMessage(accountError(error, 'The request could not be completed. Try again.'));
     } finally {
       setBusy(false);
     }

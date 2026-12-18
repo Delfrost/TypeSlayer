@@ -22,7 +22,14 @@ const cues = {
   defeat: { notes: [[220, 220, 0, 0.28, 0.2], [165, 165, 0.19, 0.35, 0.22], [110, 82, 0.36, 0.6, 0.19]] }
 };
 
-const musicPhrases = [[45, 52, 55, 59, 60, 59, 55, 52], [41, 48, 52, 57, 55, 52, 50, 48]];
+const cinematicThemes = {
+  arrival: [0, 7, 10, 12, 7, 3],
+  reveal: [0, 1, 7, 6, 3, 1],
+  fracture: [0, 7, 15, 14, 10, 7],
+  dawn: [0, 7, 12, 16, 14, 12]
+};
+const chapterRoots = [45, 43, 46, 48, 50, 41];
+
 class CombatAudio {
   preferences = defaultAudioPreferences;
   playing = false;
@@ -38,6 +45,10 @@ class CombatAudio {
       this.music = this.context.createGain();
       this.effects.connect(this.context.destination);
       this.music.connect(this.context.destination);
+      this.soundtrack = new Audio('/assets/audio/delfrost-road.wav');
+      this.soundtrack.loop = true;
+      this.soundtrackSource = this.context.createMediaElementSource(this.soundtrack);
+      this.soundtrackSource.connect(this.music);
       this.noise = this.context.createBuffer(1, this.context.sampleRate / 4, this.context.sampleRate);
       const samples = this.noise.getChannelData(0);
       let state = 4373;
@@ -50,23 +61,27 @@ class CombatAudio {
     if (this.context.state === 'suspended') {
       try { await this.context.resume(); } catch { return; }
     }
+    this.resumeMusic();
   }
 
   setPreferences(preferences) {
     this.preferences = preferences;
     this.applyMix();
+    this.resumeMusic();
   }
 
   setPaused(paused) {
     this.paused = paused;
     this.applyMix();
+    this.resumeMusic();
   }
 
   applyMix() {
     const { muted, music, effects } = this.preferences;
     if (!this.context) return;
     this.effects.gain.setTargetAtTime(muted ? 0 : effects, this.context.currentTime, 0.018);
-    this.music.gain.setTargetAtTime(muted || this.paused || !this.playing ? 0 : music * 0.3, this.context.currentTime, 0.045);
+    this.music.gain.setTargetAtTime(muted || this.paused || !this.playing ? 0 : music * 0.85, this.context.currentTime, 0.045);
+    this.cinematic?.gain.setTargetAtTime(muted ? 0 : music * 0.38, this.context.currentTime, 0.045);
   }
 
   tone(channel, [frequency, endFrequency, offset, length, strength, type = 'sine']) {
@@ -107,27 +122,60 @@ class CombatAudio {
     source.stop(time + length);
   }
 
-  startMusic() {
-    if (this.playing) return;
-    this.playing = true;
+  setCinematic(shot, level) {
+    const key = shot ? shot + '-' + level : null;
+    if (this.cinematicKey === key) return;
+    clearInterval(this.cinematicTimer);
+    if (this.cinematic) {
+      const previous = this.cinematic;
+      previous.gain.setTargetAtTime(0, this.context.currentTime, 0.035);
+      setTimeout(() => previous.disconnect(), 240);
+    }
+    this.cinematicKey = null;
+    this.cinematic = null;
+    const melody = cinematicThemes[shot];
+    if (!this.context || !melody) return;
+
+    const channel = this.context.createGain();
+    channel.gain.value = 0;
+    channel.connect(this.context.destination);
+    this.cinematic = channel;
+    this.cinematicKey = key;
     this.applyMix();
-    const playPhrase = () => {
-      if (!this.context || this.paused || this.preferences.muted || !this.preferences.music) return;
-      const melody = musicPhrases[this.phrase];
-      this.phrase = (this.phrase + 1) % musicPhrases.length;
-      melody.forEach((pitch, index) => {
-        const frequency = 440 * 2 ** ((pitch - 69) / 12);
-        this.tone(this.music, [frequency, frequency, index * 0.48, 0.72, 0.14, 'triangle']);
-        if (index % 4 === 0) this.tone(this.music, [frequency / 2, frequency / 2, index * 0.48, 1.48, 0.12]);
+    const root = chapterRoots[level - 1] ?? chapterRoots[0];
+    const play = () => {
+      melody.forEach((interval, index) => {
+        const frequency = 440 * 2 ** ((root + interval - 69) / 12);
+        this.tone(channel, [frequency, frequency, index * 0.64, 1.35, 0.16, 'sine']);
+        if (index % 3 === 0) this.tone(channel, [frequency / 2, frequency / 2, index * 0.64, 2.3, 0.12, 'triangle']);
       });
     };
-    playPhrase();
-    this.musicTimer = setInterval(playPhrase, 3840);
+    play();
+    this.cinematicTimer = setInterval(play, 4640);
+  }
+
+  resumeMusic() {
+    if (!this.soundtrack) return;
+    if (!this.playing || this.paused || this.preferences.muted || !this.preferences.music) {
+      this.soundtrack.pause();
+      return;
+    }
+    void this.soundtrack.play().catch(() => {
+      // A later user gesture retries playback if the browser blocks autoplay.
+    });
+  }
+
+  startMusic() {
+    this.playing = true;
+    this.applyMix();
+    this.resumeMusic();
   }
 
   stopMusic() {
+    this.setCinematic(null);
     this.playing = false;
-    clearInterval(this.musicTimer);
+    this.soundtrack?.pause();
+    if (this.soundtrack) this.soundtrack.currentTime = 0;
     this.applyMix();
   }
 }

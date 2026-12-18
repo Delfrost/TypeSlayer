@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onRequest } from '../functions/api/[[path]].js';
+import { accountError } from './components/Auth/accountError.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,10 +24,15 @@ describe('Pages API proxy', () => {
 
   it('rejects missing and invalid origins and reports upstream failures', async () => {
     const request = new Request('https://game.example/api/health');
-    for (const origin of [undefined, 'http://backend.example', 'https://backend.example/path', 'https://user:secret@backend.example']) {
-      expect((await onRequest({ request, env: { API_ORIGIN: origin } })).status).toBe(503);
+    for (const origin of [undefined, 'http://backend.example', 'https://backend.example/path', 'https://user:secret@backend.example', 'https://game.example']) {
+      const response = await onRequest({ request, env: { API_ORIGIN: origin } });
+      expect(response.status).toBe(503);
+      expect(accountError({ response: { data: await response.json() } }, 'Try again.'))
+        .toBe('Account services are currently unavailable. You can still play as a guest.');
     }
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    expect((await onRequest({ request, env: { API_ORIGIN: 'https://backend.example' } })).status).toBe(502);
+    const response = await onRequest({ request, env: { API_ORIGIN: 'https://backend.example' } });
+    expect(response.status).toBe(502);
+    expect((await response.json()).code).toBe('GAME_SERVICES_UNAVAILABLE');
   });
 });
